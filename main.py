@@ -953,7 +953,7 @@ class MCManagerPlugin(Star):
         
         # 锁在第一次 yield 之前拿到：locked() 检查与 async with 之间没有 await，不会并发放行
         async with self._dump_lock:
-            yield event.plain_result("⏳ 正在导出运行时注册表（首次会自动部署脚本并 /reload，可能需要几十秒）...")
+            yield event.plain_result("⏳ 正在导出运行时注册表（脚本首次部署或更新时会先返回重启提示；稳定导出可能需要几十秒）...")
             
             def _log(message):
                 logger.info(f"[MC运行时dump] {message}")

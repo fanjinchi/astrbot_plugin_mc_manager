@@ -261,18 +261,18 @@ AstrBot/data/plugin_data/astrbot_plugin_mc_manager/
 静态扫描看不到运行时动态注册的 ID。装了 KubeJS 的整合包用一条指令即可：
 
 - 管理员执行 `/mc_kb_dump`：插件自动把 [assets/runtime_dump.js](assets/runtime_dump.js) 部署到
-  `<mc_server_dir>/kubejs/server_scripts/`（内容没变就不重复写）、按需 `/reload`、
-  通过 RCON 执行 `/researchdump` 并等它结束，最后自动重建知识库并回执各类别条数。
+  `<mc_server_dir>/kubejs/server_scripts/`（内容没变就不重复写）。脚本首次部署或更新时只写入文件并停止，
+  需重启服务器后重新执行；稳定态下通过 RCON 执行 `/researchdump` 并等它结束，校验脚本版本后自动重建知识库并回执各类别条数。
 - 结果写到 `<mc_server_dir>/runtime_dump/{item,block,entity,fluid}.json` 与 `commands.json`（命令树）；
   运行时注册表是权威数据，会覆盖静态扫描的名称与"能否 give"判断。
-- 首次执行会 `/reload`（约 3~4 秒 tick 积压，建议避开高峰），之后脚本内容不变就不再 reload。
+- 插件不会自动执行 `/reload`。如管理员选择手工 `/reload`，应先备份并避开高峰；它可能触发整合包模组重校验等副作用（例如饰品卸回背包），因此优先使用服务器重启。
 - 前提：KubeJS 的 `gameDirectory` 必须等于 `mc_server_dir`（启动脚本先 `cd` 到服务器目录再 `java`），
   否则 JsonIO 会把文件写到别处、插件读不到。
 
 自动流程不可用时的手工四步：
 
 1. `mkdir -p <mc_server_dir>/runtime_dump`（KubeJS 的写盘 API 不会自动建目录）；
-2. 把 `assets/runtime_dump.js` 复制到 `<mc_server_dir>/kubejs/server_scripts/`，重启服务器或执行 `/reload`；
+2. 把 `assets/runtime_dump.js` 复制到 `<mc_server_dir>/kubejs/server_scripts/`，重启服务器（手工 `/reload` 有上述模组副作用风险）；
 3. 游戏内 OP（权限等级 ≥2）或控制台执行 `/researchdump`，生成 `runtime_dump/{item,block,entity,fluid,commands}.json`；
 4. 执行 `/mc_kb_rebuild` 重建（会同时导入 `commands.json` 命令快照）。
 
@@ -290,8 +290,8 @@ AstrBot 与 MC 不同机时，把 `runtime_dump/` 目录拷到插件数据目录
 全部命中同一根才返回（`quest editing` 与 `editing quest` 等价），`channel mode` / `channel_mode` /
 `channel-mode` 都命中 `channelmode`，同根内覆盖全部 token 的 usage 优先展示。边界：
 
-- 首次部署 `runtime_dump.js` 会触发一次 `/reload`；实测部分模组命令（如 AE2 的 `/ae2 …`）在 reload 后会从命令树消失，
-  此时导出的快照会缺这些根。需要完整命令树时，重启服务器后再执行一次 `/mc_kb_dump`（脚本已部署，不会再 reload）。
+- 实测部分模组命令（如 AE2 的 `/ae2 …`）在手工 `/reload` 后会从命令树消失，此时导出的快照会缺这些根。
+  插件不会自动 `/reload`；首次部署或脚本更新后应重启服务器再执行 `/mc_kb_dump`，以取得稳定态的完整命令树。
 
 - 语法来自当前 dispatcher 已注册的完整 usage 路径（`getAllUsage(..., restricted=false)`），
   **不代表当前 RCON/玩家必然可执行**：实际执行仍受权限等级、命令来源和执行体内部检查限制。

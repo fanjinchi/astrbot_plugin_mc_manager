@@ -1,17 +1,30 @@
-// 物品知识库运行时 dump 脚本（KubeJS；Minecraft 1.19.2 实测，1.20.1 兼容）
+// Runtime registry dump script for the item knowledge base (KubeJS).
+// Tested on Minecraft 1.19.2 and compatible with 1.20.1.
 //
-// 用法（手工四步；插件 /mc_kb_dump 会自动完成前两步并触发第 3 步）：
-//   1) mkdir -p <mc_server_dir>/runtime_dump      —— KubeJS 的 JsonIO 不会自动建父目录
-//   2) 复制本文件到 <mc_server_dir>/kubejs/server_scripts/，然后重启服务器或执行 /reload
-//   3) 游戏内 OP（权限等级 ≥2）或控制台执行 /researchdump
-//      产物：<mc_server_dir>/runtime_dump/{item,block,entity,fluid,commands}.json
-//      命令结束后会回传一行 [rd] DONE {...} 统计（插件靠它判断完成，没有标记文件）
-//   4) 执行 /mc_kb_rebuild 重建知识库并导入命令快照（运行时注册表是权威数据）
+// Manual four-step flow. In the stable state, /mc_kb_dump handles deployment
+// and steps 3-4 automatically:
+//   1) mkdir -p <mc_server_dir>/runtime_dump
+//      KubeJS JsonIO does not create parent directories automatically.
+//   2) Copy this file to <mc_server_dir>/kubejs/server_scripts/, then restart
+//      the server.
+//   3) Run /researchdump as an in-game OP (permission level >= 2) or from the
+//      server console.
+//      Output: <mc_server_dir>/runtime_dump/{item,block,entity,fluid,commands}.json
+//      The command returns one [rd] DONE {...} summary line when finished. The
+//      plugin uses that line as the completion signal; no marker file is used.
+//   4) Run /mc_kb_rebuild to rebuild the knowledge base and import the command
+//      snapshot. Runtime registries are the authoritative data source.
 //
-// 说明：只导出注册表内容，不额外打日志；全量物品约 2.7 万条 / 0.3s / 6MB（复制服实测）。
-// 命令树来自当前活动 dispatcher 的 getAllUsage；已注册路径不代表当前调用者必然可执行。
+// The plugin never runs /reload. A manual /reload can trigger modpack revalidation
+// side effects; prefer a server restart. Increment RD_VERSION whenever this file
+// changes so the plugin can reject DONE responses from an older loaded script.
+//
+// Export registry contents only, without extra logging. A full item dump has
+// about 27,000 entries and takes roughly 0.3s / 6MB on the tested server copy.
+// The command tree comes from the active dispatcher's getAllUsage method. A
+// registered path does not guarantee that the current caller can execute it.
 
-const RD_VERSION = '3'
+const RD_VERSION = '4'
 
 function rdRegistry() {
   try {

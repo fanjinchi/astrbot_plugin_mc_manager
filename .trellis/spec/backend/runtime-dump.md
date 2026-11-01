@@ -64,9 +64,9 @@
 - 已知限制：多 token 查询的整条归一化串通常不等于/不前缀于根名，因此多词查询多半落在第 4 档、
   按根名排序；短 token（如 `mc`）在忽略分隔符后可能跨词边界假命中（`team create`）。单根 8 条上限不变。
 - **KubeJS `/reload` 会丢非 `RegisterCommandsEvent` 注册的命令**（2026-10-28 实测，CTI 副本）：reload 前 `help ae2`
-  正常返回、reload 后变 `Unknown command or insufficient permissions`；同一副本首轮导出 184 根 / 2038 条，
-  重启后不 reload 再导出 188 根 / 2061 条。首次部署 `runtime_dump.js` 必触发 `/reload`，因此首轮快照可能缺这类根；
-  需要完整命令树时应在脚本已部署（不再 reload）的稳定态导出，或部署后重启服务器再 dump。
+  正常返回、reload 后变 `Unknown command or insufficient permissions`；同一副本 reload 后导出 184 根 / 2038 条，
+  重启后不 reload 再导出 188 根 / 2061 条。插件不自动 `/reload`；首次部署或脚本更新后必须重启服务器再 dump，
+  避免把手工 reload 后的残缺命令树当作稳定态快照。
 
 ### 3.1.2 RCON help 回退生产者（`producer="rcon"`）
 - 入口只有 `/mc_kb_rcon_scan`（管理员显式触发）；不在查询或 `execute_command` 前扫描，KubeJS 导出失败也不自动 fallback。
@@ -90,9 +90,12 @@
 ### 3.2 完成信号
 - RCON 响应 = 命令执行结束后 `RconConsoleSource` 的缓冲，所以 `[rd] DONE` 出现即完成；**不用标记文件、不轮询、不做就绪探测**
 - 判定顺序：先 `DONE_PREFIX`/`FAIL_PREFIX`，再 Unknown，最后才是「无反馈」（顺序颠倒会重复执行 dump）
+- 可解析 `DONE` 后必须比较 `version` 与当前资源脚本的 `RD_VERSION`；版本缺失或不一致时不得消费产物或重建，
+  返回重启恢复指引。磁盘脚本一致不代表服务器已加载同一版本。
+- 修改 `assets/runtime_dump.js` 的内容或行为时必须递增 `RD_VERSION`，使旧加载版本无法通过上述校验。
 
 ### 3.3 RCON 超时语义（`rcon_client.py:72-125`）
-- `timeout=None` 不传参（保持 2s 默认），现有调用方行为不变；长命令显式放大（dump 180s、`/reload` 120s）
+- `timeout=None` 不传参（保持 2s 默认），现有调用方行为不变；长命令显式放大（dump 180s）
 - 超时 → 重连丢弃挂起响应，**绝不重发**（否则长命令执行两次）
 - 登录阶段超时（`sent=False`）单独报「RCON 登录超时…命令未发送」，不能套用命令超时文案
 - `_send_lock` 串行同一 socket：dump 期间其它 RCON 命令排队
@@ -101,10 +104,11 @@
 
 | 触发响应 | 判定 | 回执 |
 |---|---|---|
-| `[rd] DONE {...}` 可解析 | 成功 | 各类别条数 + 重建结果 |
+| `[rd] DONE {...}` 可解析且版本一致 | 成功 | 各类别条数 + 重建结果 |
+| `[rd] DONE {...}` 可解析但版本缺失/不一致 | 服务器仍加载旧脚本 | 不消费产物、不重建；提示重启后重试，手工 `/reload` 仅作为有风险选项 |
 | `[rd] DONE` 但 JSON 坏 | 未收到 DONE | 提示查 `logs/kubejs/server.log` |
 | `[rd] FAIL ...` | 失败 | 失败原因 + 日志路径 |
-| `Unknown ...` | 命令未注册 | 2s×15 退避；耗尽回执手工 `/reload` + 四步 |
+| `Unknown ...` | 命令未注册 | 2s×15 退避；耗尽后优先提示重启并重跑 `/mc_kb_dump`，手工 `/reload` 带副作用警告 |
 | 无 DONE/FAIL/Unknown | 首次重试一次（兼容旧 v1 脚本/反馈丢失），第二次如实回执 | 未收到 DONE |
 | `错误: 无法连接到服务器` | RCON 断连 | 手工四步，不再触发 |
 | `错误: 命令响应超时` | 命令可能已执行 | 不要重复触发，查日志 |
@@ -113,8 +117,8 @@
 
 ## 5. Good / Base / Bad Cases
 
-- **Good**：脚本内容一致 + DONE → 只发 `researchdump`、不 reload（线上实测 322ms）
-- **Base**：首次部署 → 写脚本 + `/reload`（约 3.5s tick 积压）→ Unknown 退避 → DONE → 自动重建
+- **Good**：脚本内容一致 + 已加载版本一致 + DONE → 只发 `researchdump`、不 reload，自动重建
+- **Base**：首次部署/脚本更新 → 只写脚本并停止 → 管理员重启服务器 → 重新执行 `/mc_kb_dump` → DONE + 版本校验 → 自动重建
 - **Bad**：`runtime_dump/` 不存在 → 四类全部 `NoSuchFileException`、JS 返回 `failed` 列表且文件不生成；builder 无文件可并
 
 ## 6. Tests Required
@@ -134,16 +138,17 @@
   同一条 usage 覆盖全部 token 才优先展示（`mek` 基线折叠 vs 多词命中上浮）、
   继承中文 desc 与 usage 的跨字段命中不拼成 matched usage、同义缺口查询（`clear radiation`）允许无结果
 - `_format_counts`（`tests/test_runtime_dump.py`）：commands 不并入物品总数
+- `RuntimeDumpRunner.run`（`tests/test_runtime_dump.py`，fake RCON + 可控 sleep）：首次部署/更新不写 RCON、不 rebuild；
+  旧版本/缺版本 DONE 不 rebuild；版本一致只发 `researchdump` 且 rebuild 一次；Unknown 耗尽不 reload 且返回重启指引
 - `assets/runtime_dump.js`（`tests/test_dump_script.py` + `tests/js_dump_harness.js`，Node 桩执行真实脚本）：
-  五类产物、RD_VERSION=3、五种 usage 形态（含外部 root 的 `prefix ->`）、dispatcher 抛错时只污染 `failed`、产物过 Python 契约校验
+  五类产物、RD_VERSION=4、五种 usage 形态（含外部 root 的 `prefix ->`）、dispatcher 抛错时只污染 `failed`、产物过 Python 契约校验
 - `tests/test_rcon_help.py`（标准库 fake server，本机回环）：
   两阶段 `2N+4` 请求数、多包 A、合法空 A、B 不得先于 A 首包、根集合顺序变化可接受；EOF、截断 length/body、
   坏终止字节、错/未知 id、B 缺失、尾随包、跨交换旧 id、交换超时、片/字节/根数预算、首末根集合不一致、
   空 entries 全部失败关闭；失败/取消后扫描 socket 关闭、普通命令拿到自己的响应；`main.py` 入口级用例覆盖
   非管理员零 RCON、重复调用不排队、KubeJS jar 拒绝（含 jar 元数据）、残留 `kubejs/` 目录只警告、
   无本机目录 + `kb.enabled=False` 仍发布、失败回执进度、`terminate()` 取消活动扫描。
-- **尚未覆盖（待补）**：`_trigger` 的 Unknown→DONE / 重试 / 失败分支与 `execute_async` 的 socket 级超时语义。
-  前者需要 fake RCON 客户端，后者依赖真实连接；目前靠真机验证，写用例时不要 mock 掉被验证的语义。
+- **尚未覆盖（待补）**：`execute_async` 的 socket 级超时语义依赖真实连接，目前靠真机验证；写用例时不要 mock 掉被验证的语义。
 
 ## 7. Wrong vs Correct
 
@@ -171,5 +176,5 @@
   **Correct**：RCON 只发布有一级 usage 或显式 redirect 证据的条目，纯根可能不收录并在查询/README 说明
 - **Wrong**：扫描失败后复用被污染的连接、或对失败的 help 请求重发
   **Correct**：只关闭独立扫描 socket、保留旧快照、整次扫描由管理员显式重跑
-- **Wrong**：首次部署脚本触发 `/reload` 后立刻导出，并假定 dispatcher 完整（实测 AE2 根在 reload 后消失，快照少 4 根 / 23 条）
-  **Correct**：脚本已部署、未触发 reload 的稳定态导出；部署后重启服务器再 dump，并在 README 说明该限制
+- **Wrong**：首次部署/更新脚本后自动 `/reload` 并立刻导出，或仅凭磁盘脚本一致就消费旧加载版本的 DONE
+  **Correct**：插件只部署并停止；管理员重启后重跑，且 DONE 版本与资源 `RD_VERSION` 一致才消费并重建

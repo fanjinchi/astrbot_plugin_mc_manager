@@ -33,7 +33,7 @@ class DumpScriptContractTest(unittest.TestCase):
         found = [w for w in run["writes"] if w["path"] == "runtime_dump/commands.json"]
         return found[0]["payload"] if found else None
 
-    def test_writes_all_kinds_and_rd_version_3(self):
+    def test_writes_all_kinds_and_rd_version_4(self):
         run = self.result["ok"]
         self.assertEqual(
             [w["path"] for w in run["writes"]],
@@ -47,7 +47,7 @@ class DumpScriptContractTest(unittest.TestCase):
         )
         summary = runtime_dump._parse_dump_summary(run["messages"][0])
         self.assertIsNotNone(summary)
-        self.assertEqual(summary["version"], "3")
+        self.assertEqual(summary["version"], "4")
         self.assertEqual(summary["counts"]["commands"], 5)
         self.assertEqual(summary["failed"], [])
         self.assertEqual(summary["counts"]["item"], 2)
