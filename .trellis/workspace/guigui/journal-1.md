@@ -192,3 +192,44 @@
 ### Next Steps
 
 - 阶段 9 清理已完成（`8f03bbe`）：`/home/guigui/mc/rcon-help-probe`、`/home/guigui/mc/ac4-roots` 及 `/tmp` 现场文件已删除；复跑 P6/阶段 7 验收需按 `research/03`、`research/04` 重新生成快照。
+
+
+## Session 7: 禁止运行时 dump 自动 reload
+<!-- trellis-session: v=2 -->
+
+**Date**: 2026-11-01
+**Task**: runtime-dump-no-auto-reload
+**Branch**: `master`
+
+### Summary
+
+取消运行时 dump 自动 `/reload`；脚本首次部署或更新后停止本次导出，要求重启后重试，并校验 DONE 中的 `RD_VERSION` 后才消费产物。两轴独立评审通过，任务验收项完成并归档。同批提交用户要求的 MC 玩家 AI 工具权限开关、桥接回归测试和 codegraph 忽略规则。
+
+### Main Changes
+
+- `runtime_dump.py` 部署后停止并统一恢复指引；`assets/runtime_dump.js` 升至 `RD_VERSION=4`
+- 更新 dump 编排测试、README、main 进度回执和 backend spec
+- 新增 `enable_mc_player_admin` 及权限/桥接测试；`.codegraph/` 加入 `.gitignore`
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6064d08` | fix(runtime-dump): 禁止自动 reload 并校验脚本版本 |
+| `fbece4f` | feat(permission): 支持 MC 玩家 AI 工具权限开关 |
+| `f52378f` | chore(gitignore): 忽略本地 codegraph 索引 |
+| `489fdf2` | chore(task): 归档运行时 dump 安全修复 |
+
+### Testing
+
+- [OK] 完整 unittest 514 项通过；评审后 runtime dump 相关 17 项通过
+- [OK] AstrBot 虚拟环境下权限 14 项、MC 桥接 3 项通过
+- [OK] ruff format/check（`runtime_dump.py` 仅保留 16 个既有 UP031）
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 尚未进行真实 MC 服务器重启及 `/mc_kb_dump` 真机验证。
