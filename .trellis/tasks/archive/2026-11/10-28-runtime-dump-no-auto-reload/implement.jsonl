@@ -1,0 +1,2 @@
+{"file":".trellis/spec/backend/runtime-dump.md","reason":"Runtime dump deployment, command trigger, DONE response, and rebuild contracts must be updated together with the implementation."}
+{"file":".trellis/tasks/10-28-runtime-dump-no-auto-reload/prd.md","reason":"Approved requirements R1-R8 and acceptance criteria AC1-AC6 define the implementation scope."}

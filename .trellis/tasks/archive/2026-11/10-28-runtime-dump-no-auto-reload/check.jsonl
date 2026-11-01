@@ -1,0 +1,2 @@
+{"file":".trellis/spec/backend/runtime-dump.md","reason":"Verify the final implementation and documentation preserve the runtime dump cross-layer contract without automatic reload."}
+{"file":".trellis/tasks/10-28-runtime-dump-no-auto-reload/prd.md","reason":"Check every acceptance criterion AC1-AC6 against tests and final behavior."}
