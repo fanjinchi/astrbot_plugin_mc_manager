@@ -35,6 +35,12 @@
     "description": "开启后普通玩家（非管理员）也可使用 give_item 给自己或他人发物品。生存服慎用：相当于开放创造级资源获取",
     "default": false
   },
+  "enable_mc_player_admin": {
+    "type": "bool",
+    "title": "MC玩家AI工具权限",
+    "description": "开启后，MC游戏内的普通玩家通过 AI 对话即可使用与管理相同的全部管理工具（give_item、teleport_player、execute_command 等）。只作用于 AI 工具：插件手动管理指令（mc_kb_*、test_log、mc绑定/mc解绑）仍只允许管理员使用；mc喊话 仅限绑定群成员，test_connection 为存量免检验证指令；QQ侧用户仍按管理员列表校验。生存服慎用：相当于把管理能力开放给所有进服玩家",
+    "default": false
+  },
   "enable_chat_response": {
     "type": "bool",
     "title": "启用聊天响应",

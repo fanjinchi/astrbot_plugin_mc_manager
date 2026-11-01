@@ -83,6 +83,10 @@ class MCManagerPlugin(Star):
         # 是否允许普通玩家（非管理员）使用 give_item
         self.enable_public_give_item = self.config.get("enable_public_give_item", False)
         
+        # 是否让 MC 游戏内的普通玩家通过 AI 使用与管理相同的全部工具
+        # （只作用于 AI 工具：游戏内伪造事件来源；插件手动指令仍只认 admin_ids，QQ 侧不受影响）
+        self.enable_mc_player_admin = self.config.get("enable_mc_player_admin", False)
+
         # 唤醒词配置已移除 - 所有消息都提交，由AstrBot框架层唤醒词决定是否调用LLM
         # 旧配置: self.wake_words = self.config.get("wake_words", ["bot"])
         
@@ -520,7 +524,7 @@ class MCManagerPlugin(Star):
                 logger.error(f"发送消息到MC聊天框失败: {e}")
                 break
     
-    def is_admin(self, user_id: str) -> bool:
+    def is_admin(self, user_id: str, allow_mc_player: bool = True) -> bool:
         """
         检查用户是否为管理员
         
@@ -528,12 +532,23 @@ class MCManagerPlugin(Star):
             user_id: 用户ID（QQ号或MC玩家ID，格式：mc_player_{玩家名}）
             
         Returns:
-            是否为管理员，如果admin_ids为空则所有人都是管理员
+            是否为管理员，如果admin_ids为空则所有人都是管理员；
+            allow_mc_player 且 enable_mc_player_admin 开启时，游戏内玩家视同管理员
         """
         logger.info(f"权限检查: user_id={user_id}, admin_ids={self.admin_ids}")
         if not self.admin_ids:
             return True
         
+        # 开关只作用于 AI 工具（allow_mc_player=True）：放行游戏内来源（伪造事件 user_id
+        # 形如 mc_player_玩家名），QQ 侧普通用户仍按 admin_ids 校验；手动指令传
+        # allow_mc_player=False，开关不生效，保持只认 admin_ids
+        if (
+            allow_mc_player
+            and self.enable_mc_player_admin
+            and str(user_id).startswith("mc_player_")
+        ):
+            return True
+
         # 检查原始ID（QQ号）
         if str(user_id) in self.admin_ids:
             return True
@@ -545,18 +560,22 @@ class MCManagerPlugin(Star):
                 return True
         
     
-    def _check_permission(self, event: AstrMessageEvent) -> tuple[bool, str]:
+    def _check_permission(
+        self, event: AstrMessageEvent, allow_mc_player: bool = True
+    ) -> tuple[bool, str]:
         """
         检查用户是否有权限执行操作
         
         Args:
             event: 消息事件
+            allow_mc_player: AI 工具传 True（受 enable_mc_player_admin 影响）；
+                插件手动指令传 False（只认 admin_ids）
             
         Returns:
             (是否有权限, 错误消息或空字符串)
         """
         user_id = event.get_sender_id()
-        if not self.is_admin(user_id):
+        if not self.is_admin(user_id, allow_mc_player=allow_mc_player):
             return False, f"权限不足：用户 {user_id} 不在管理员列表中"
         return True, ""
 
@@ -774,7 +793,7 @@ class MCManagerPlugin(Star):
     @filter.command("test_log")
     async def cmd_test_log_connection(self, event: AstrMessageEvent):
         """查看本地日志监听状态（latest.log 直连）"""
-        has_permission, error_msg = self._check_permission(event)
+        has_permission, error_msg = self._check_permission(event, allow_mc_player=False)
         if not has_permission:
             yield event.plain_result(error_msg)
             return
@@ -792,7 +811,7 @@ class MCManagerPlugin(Star):
             yield event.plain_result("❌ 该命令只能在QQ群内使用")
             return
 
-        has_permission, error_msg = self._check_permission(event)
+        has_permission, error_msg = self._check_permission(event, allow_mc_player=False)
         if not has_permission:
             yield event.plain_result(error_msg)
             return
@@ -845,7 +864,7 @@ class MCManagerPlugin(Star):
             yield event.plain_result("❌ 该命令只能在QQ群内使用")
             return
 
-        has_permission, error_msg = self._check_permission(event)
+        has_permission, error_msg = self._check_permission(event, allow_mc_player=False)
         if not has_permission:
             yield event.plain_result(error_msg)
             return
@@ -910,7 +929,7 @@ class MCManagerPlugin(Star):
     @filter.command("mc_kb_rebuild")
     async def cmd_kb_rebuild(self, event: AstrMessageEvent):
         """重建物品知识库（扫描服务端 mods/ 与 kubejs/，合并原版与 CFPA 汉化）"""
-        has_permission, error_msg = self._check_permission(event)
+        has_permission, error_msg = self._check_permission(event, allow_mc_player=False)
         if not has_permission:
             yield event.plain_result(error_msg)
             return
@@ -934,7 +953,7 @@ class MCManagerPlugin(Star):
     @filter.command("mc_kb_dump")
     async def cmd_kb_dump(self, event: AstrMessageEvent):
         """一键导出运行时注册表并重建物品知识库（自动部署 KubeJS 脚本，无需手工处理日志）"""
-        has_permission, error_msg = self._check_permission(event)
+        has_permission, error_msg = self._check_permission(event, allow_mc_player=False)
         if not has_permission:
             yield event.plain_result(error_msg)
             return
@@ -970,7 +989,7 @@ class MCManagerPlugin(Star):
     @filter.command("mc_kb_status")
     async def cmd_kb_status(self, event: AstrMessageEvent):
         """查看物品知识库构建状态与覆盖率"""
-        has_permission, error_msg = self._check_permission(event)
+        has_permission, error_msg = self._check_permission(event, allow_mc_player=False)
         if not has_permission:
             yield event.plain_result(error_msg)
             return
@@ -984,7 +1003,7 @@ class MCManagerPlugin(Star):
     @filter.command("mc_kb_rcon_scan")
     async def cmd_kb_rcon_scan(self, event: AstrMessageEvent):
         """通过 RCON help 采集模组命令树（无 KubeJS 环境的回退生产者）"""
-        has_permission, error_msg = self._check_permission(event)
+        has_permission, error_msg = self._check_permission(event, allow_mc_player=False)
         if not has_permission:
             yield event.plain_result(error_msg)
             return

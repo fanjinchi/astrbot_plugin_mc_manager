@@ -49,6 +49,7 @@ broadcast-rcon-to-ops=true
 | `rcon_port` | RCON端口 | `25575` |
 | `rcon_password` | RCON密码 | - |
 | `admin_ids` | 管理员ID列表（QQ号或MC玩家名） | `[]`（空表示所有人可用） |
+| `enable_mc_player_admin` | MC游戏内普通玩家可经 AI 使用全部管理工具（`mc_kb_*`/`test_log`/`mc绑定`/`mc解绑` 等手动管理指令仍只允许管理员；QQ侧仍按 `admin_ids` 校验） | `false` |
 | `enable_dangerous_commands` | 启用危险命令（如stop） | `false` |
 | `enable_chat_response` | 将LLM响应发送回MC聊天框 | `true` |
 | `bot_nickname` | 在MC中显示的机器人昵称 | `"Bot"` |
@@ -112,6 +113,9 @@ broadcast-rcon-to-ops=true
 - `admin_ids` 中添加MC玩家名即可授予权限（你游戏名是啥就填啥）
 - QQ消息使用QQ号校验，MC消息使用玩家名校验，系统自动识别来源
 - MC玩家的user_id格式为 `mc_player_{玩家名}`
+- 配置 `enable_mc_player_admin: true` 后，游戏内普通玩家通过 AI（LLM）对话即可使用与管理相同的全部管理工具；该开关只作用于 AI 工具，`mc_kb_*`、`test_log`、`mc绑定`/`mc解绑` 等手动管理指令仍只允许管理员使用，QQ 侧普通用户仍按 `admin_ids` 校验
+- `mc喊话` 是绑定群成员可用的 QQ→MC 命令（不是管理员命令）；`test_connection` 是存量无权限校验的诊断命令。两者都与该开关无关
+- 游戏内喊话到 QQ 群不是执行命令，而是 `mc_bridge_prefix` 聊天前缀转发：普通玩家在游戏内输入 `mc喊话 内容`，会以 `<玩家> 内容` 转发到绑定群
 
 ### 4. 群绑定与聊天互通
 
@@ -351,7 +355,7 @@ AstrBot 与 MC 不同机时，把 `runtime_dump/` 目录拷到插件数据目录
 - `search_mc_commands` - 搜索 MC 命令用法（内置原版清单 + 可选的运行时命令树快照）
 
 ### 🔴 需要权限（管理操作）
-所有其他工具都需要管理员权限，包括：
+所有其他工具默认都需要管理员权限；开启 `enable_mc_player_admin` 后，MC 游戏内的玩家可经 AI 使用，包括：
 
 - **游戏操作**：give_item、teleport_player、set_gamemode、summon_entity 等
   - 例外：配置 `enable_public_give_item: true` 后 give_item 免权限（默认关，生存服慎用）
@@ -371,6 +375,8 @@ AstrBot 与 MC 不同机时，把 `runtime_dump/` 目录拷到插件数据目录
 - 留空 `[]`：所有人都有权限（**仅用于测试**）
 - 添加QQ号：QQ用户权限控制
 - 添加玩家名：MC玩家权限控制
+- 配置 `enable_mc_player_admin: true`：游戏内玩家通过 AI 对话视同管理员（仅 AI 工具；`mc_kb_*`、`test_log`、`mc绑定`/`mc解绑` 等手动管理指令不受影响），无需逐个把玩家名加进 `admin_ids`；QQ 侧仍按 `admin_ids` 校验。该开关不影响 `enable_public_give_item` 对 QQ 普通用户的放行
+- 该开关同时开放 `send_to_qq_group`：游戏内玩家可让 bot 以机器人身份向绑定群发送原始文本（不带 `[MC]`/`<玩家>` 前缀）。多人服建议配合群管理或保持关闭
 
 ##  安全建议
 
