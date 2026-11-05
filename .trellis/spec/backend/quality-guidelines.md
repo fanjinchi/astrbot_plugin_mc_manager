@@ -37,6 +37,9 @@
 - **调用不存在的同步 `rcon.execute()`。** 客户端只有 `execute_async`（死代码已于 2026-10 清除）。
 - **引入未在 `requirements.txt` 声明的第三方依赖。**
 - **给 `execute_async` 返回值加 `if not result` 式成败判断**（见 error-handling）。
+- **对 MC 伪造事件（`FAKE_EVENT_SELF_ID`）的 QQ 侧命令回「只能在QQ群内使用」。** 游戏内聊天该走
+  `mc_bridge_prefix` 转发，回怼会把错误砸进绑定群、玩家什么也看不到；统一用 `_ignore_mc_fake_command`
+  静默跳过并禁止回落 LLM（详见 mc-bridge）。
 
 ---
 

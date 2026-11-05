@@ -190,16 +190,40 @@ class MCManagerPlugin(Star):
             message: 聊天消息内容
         """
         # MC→QQ 是显式传话：只有以前缀开头的游戏内消息才转发进群（对称于QQ侧的 mc喊话 命令）
-        forward_text = message
-        if self.mc_bridge_prefix:
-            if not message.startswith(self.mc_bridge_prefix):
-                forward_text = ""
-            else:
-                forward_text = message[len(self.mc_bridge_prefix):].strip()
+        # 先剥掉框架的唤醒前缀再判断：玩家习惯性打 "#mc喊话"，不剥会判断失败导致只报错不转发
+        bridge_text = self._strip_wake_prefix(message)
+        if self.mc_bridge_prefix and bridge_text.startswith(self.mc_bridge_prefix):
+            forward_text = bridge_text[len(self.mc_bridge_prefix):].strip()
+            # 转发前缀与 QQ 侧命令同名：伪造事件提交剥掉唤醒前缀的文本，
+            # 否则框架剥 "#" 后会把它当成 mc喊话 命令（回怼"只能在QQ群内使用"）或唤醒 LLM
+            event_text = bridge_text
+        else:
+            forward_text = bridge_text if not self.mc_bridge_prefix else ""
+            # 普通聊天保留原文，游戏内 "#唤醒词" 触发 LLM 的行为不受影响
+            event_text = message
         if forward_text:
             await self._forward_to_bound_group(f"<{player}> {forward_text}")
         # 伪造事件提交进事件管线：由框架 wake_prefix 决定是否触发 LLM（不受转发前缀影响）
-        await self._send_fake_event(player, message)
+        await self._send_fake_event(player, event_text)
+
+    def _strip_wake_prefix(self, message: str) -> str:
+        """剥掉 AstrBot 唤醒前缀（wake_prefix）后再做转发前缀判断。
+
+        游戏内聊天在进入事件管线前就被 _on_mc_chat 处理，拿不到框架 waking_check
+        的剥离结果；玩家按 QQ 群习惯打成 "#mc喊话 内容" 时，直接匹配 mc_bridge_prefix
+        会失败（既不转发，又会因剥前缀后命中同名命令而回吐误导性报错）。
+        这里按框架同样的规则剥一次：剥后的文本用于转发判断，也用于 bridge 消息的
+        伪造事件文本；普通聊天仍提交原文，游戏内唤醒词触发 LLM 的行为不变。
+        """
+        try:
+            prefixes = self.context.get_config().get("wake_prefix", []) or []
+        except Exception:
+            # 测试或框架初始化早期拿不到配置时按原文处理，保持既有行为
+            return message
+        for prefix in prefixes:
+            if prefix and message.startswith(prefix):
+                return message[len(prefix):].strip()
+        return message
     
     def _bound_platform_id(self) -> str:
         """取伪造事件要挂到的平台实例 id（UMO 格式: 平台ID:消息类型:会话ID）。
@@ -223,6 +247,20 @@ class MCManagerPlugin(Star):
     def _is_mc_fake_event(event: AstrMessageEvent) -> bool:
         """是否为插件从 MC 聊天伪造的事件（这类事件不允许触发 QQ 侧命令）"""
         return event.get_self_id() == FAKE_EVENT_SELF_ID
+
+    def _ignore_mc_fake_command(self, event: AstrMessageEvent, command: str) -> bool:
+        """MC 伪造事件命中 QQ 侧命令时静默忽略，返回是否已忽略。
+
+        游戏内聊天由 mc_bridge_prefix 转发，不是 QQ 指令；带唤醒前缀时框架会剥掉
+        "#" 后命中同名命令，此时回复"只能在QQ群内使用"对游戏内玩家是误导（真正该做的
+        转发已由 _on_mc_chat 完成）。因此这里只记日志、不回执。
+        """
+        if not self._is_mc_fake_event(event):
+            return False
+        # 兜底：万一转发前缀没剥干净而命中命令，也不让这条游戏内聊天转去唤醒 LLM
+        event.should_call_llm(True)
+        logger.info(f"忽略来自 MC 聊天的 {command} 命令（游戏内请直接用聊天前缀转发）")
+        return True
     
     async def _forward_to_bound_group(self, text: str):
         """
@@ -807,8 +845,7 @@ class MCManagerPlugin(Star):
     @filter.command("mc绑定")
     async def cmd_bind_group(self, event: AstrMessageEvent):
         """把当前QQ群绑定为MC消息转发目标（管理员）"""
-        if self._is_mc_fake_event(event):
-            yield event.plain_result("❌ 该命令只能在QQ群内使用")
+        if self._ignore_mc_fake_command(event, "mc绑定"):
             return
 
         has_permission, error_msg = self._check_permission(event, allow_mc_player=False)
@@ -860,8 +897,7 @@ class MCManagerPlugin(Star):
     @filter.command("mc解绑")
     async def cmd_unbind_group(self, event: AstrMessageEvent):
         """解除MC消息转发群的绑定（管理员）"""
-        if self._is_mc_fake_event(event):
-            yield event.plain_result("❌ 该命令只能在QQ群内使用")
+        if self._ignore_mc_fake_command(event, "mc解绑"):
             return
 
         has_permission, error_msg = self._check_permission(event, allow_mc_player=False)
@@ -888,9 +924,8 @@ class MCManagerPlugin(Star):
     async def cmd_shout_to_mc(self, event: AstrMessageEvent):
         """把消息发送到MC游戏内聊天（限绑定群，同一人 5 秒冷却）"""
         # 喊话是聊天桥的一部分，只在绑定群可用，避免 bot 所在任意群都能往公屏说话；
-        # 同时拒绝 MC 聊天伪造的事件，避免游戏内 #mc喊话 被当成群喊话再 tellraw 回游戏
-        if self._is_mc_fake_event(event):
-            yield event.plain_result("❌ 该命令只能在QQ群内使用")
+        # MC 伪造事件（游戏内聊天）静默忽略，避免游戏内 #mc喊话 被当成群喊话再 tellraw 回游戏
+        if self._ignore_mc_fake_command(event, "mc喊话"):
             return
         if not self.unified_group_umo:
             yield event.plain_result("❌ 未绑定MC互通群，请管理员先在目标群发送 mc绑定")

@@ -35,6 +35,7 @@ class _FakeEvent:
         self._self_id = self_id
         self._group_id = group_id
         self.results = []
+        self.call_llm = False
 
     def get_sender_id(self):
         return self._sender
@@ -44,6 +45,9 @@ class _FakeEvent:
 
     def get_group_id(self):
         return self._group_id
+
+    def should_call_llm(self, call_llm):
+        self.call_llm = call_llm
 
     def plain_result(self, text):
         self.results.append(text)
@@ -143,14 +147,20 @@ class ManualCommandPermissionTest(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("权限不足", event.results[0])
                 self.assertEqual(plugin.rcon.calls, [])
 
-    async def test_bridge_commands_reject_mc_fake_event(self):
-        """绑定/解绑/喊话在任何权限判定前先拒绝 MC 伪造事件（来源限制）。"""
+    async def test_bridge_commands_silently_ignore_mc_fake_event(self):
+        """绑定/解绑/喊话在任何权限判定前忽略 MC 伪造事件，且不回执。
+
+        游戏内聊天由 mc_bridge_prefix 转发；带唤醒前缀时框架剥掉 "#" 后会命中同名
+        命令，此时回"只能在QQ群内使用"会误导玩家，因此只静默跳过。
+        """
         for method_name in ("cmd_bind_group", "cmd_unbind_group", "cmd_shout_to_mc"):
             with self.subTest(method=method_name):
                 plugin = _make_plugin(admin_ids={"999999"}, mc_player_admin=True)
                 event = _FakeEvent("mc_player_Steve", self_id=FAKE_EVENT_SELF_ID)
                 await _collect(getattr(plugin, method_name)(event))
-                self.assertIn("该命令只能在QQ群内使用", event.results[0])
+                self.assertEqual(event.results, [])
+                self.assertEqual(plugin.rcon.calls, [])
+                self.assertTrue(event.call_llm)
 
     async def test_kb_status_allows_admin_player(self):
         plugin = _make_plugin(admin_ids={"Steve"}, mc_player_admin=True)
