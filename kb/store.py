@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from collections.abc import Iterable
 from typing import Any, Optional
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS items (
@@ -31,6 +31,47 @@ CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT
 );
+CREATE TABLE IF NOT EXISTS recipe (
+  id INTEGER PRIMARY KEY,
+  recipe_id TEXT NOT NULL UNIQUE,
+  recipe_type TEXT NOT NULL,
+  source_jar TEXT,
+  time_ticks INTEGER,
+  xp REAL,
+  energy REAL,
+  conditional TEXT NOT NULL DEFAULT 'passed',
+  parsed INTEGER NOT NULL DEFAULT 1,
+  raw_json TEXT
+);
+CREATE TABLE IF NOT EXISTS recipe_input (
+  recipe_pk INTEGER NOT NULL REFERENCES recipe(id) ON DELETE CASCADE,
+  slot INTEGER NOT NULL,
+  role TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (recipe_pk, slot, role, kind, ref)
+);
+CREATE TABLE IF NOT EXISTS recipe_output (
+  recipe_pk INTEGER NOT NULL REFERENCES recipe(id) ON DELETE CASCADE,
+  slot INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  count_min INTEGER NOT NULL DEFAULT 1,
+  count_max INTEGER NOT NULL DEFAULT 1,
+  chance REAL NOT NULL DEFAULT 1.0,
+  PRIMARY KEY (recipe_pk, slot)
+);
+CREATE TABLE IF NOT EXISTS item_tag (
+  tag TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  PRIMARY KEY (tag, item_id)
+);
+CREATE INDEX IF NOT EXISTS ix_in_ref ON recipe_input(ref);
+CREATE INDEX IF NOT EXISTS ix_in_tag ON recipe_input(kind, ref);
+CREATE INDEX IF NOT EXISTS ix_out_ref ON recipe_output(ref);
+CREATE INDEX IF NOT EXISTS ix_rec_type ON recipe(recipe_type);
+CREATE INDEX IF NOT EXISTS ix_tag_item ON item_tag(item_id);
 """
 
 
@@ -105,6 +146,56 @@ def load_meta(db_path: str) -> Optional[dict[str, Any]]:
         except (TypeError, ValueError):
             out[key] = value
     return out
+
+
+def write_recipes(db_path: str, recipes: list[dict[str, Any]],
+                  item_tags: list[tuple[str, str]]) -> None:
+    """全量重建配方表：单事务 DELETE + 批量插入，重复重建不会长出重复行。
+
+    recipes 里每条记录自带 inputs / outputs 列表；主键由本函数按顺序分配，
+    避免依赖 sqlite 的 lastrowid（批量插入更快，也更容易保证一致性）。
+    """
+    os.makedirs(os.path.dirname(os.path.abspath(db_path)) or ".", exist_ok=True)
+    recipe_rows = []
+    input_rows = []
+    output_rows = []
+    for pk, rec in enumerate(recipes, start=1):
+        recipe_rows.append((
+            pk,
+            rec["recipe_id"],
+            rec["recipe_type"],
+            rec.get("source_jar"),
+            rec.get("time_ticks"),
+            rec.get("xp"),
+            rec.get("energy"),
+            rec.get("conditional", "passed"),
+            int(rec.get("parsed", 1)),
+            rec.get("raw_json"),
+        ))
+        for slot, inp in enumerate(rec.get("inputs") or []):
+            input_rows.append((
+                pk, slot, inp["role"], inp["kind"], inp["ref"], int(inp.get("count", 1)),
+            ))
+        for slot, out in enumerate(rec.get("outputs") or []):
+            output_rows.append((
+                pk, slot, out["kind"], out["ref"],
+                int(out.get("count_min", 1)), int(out.get("count_max", 1)),
+                float(out.get("chance", 1.0)),
+            ))
+    with _connect(db_path) as conn:
+        conn.executescript(_SCHEMA)
+        conn.execute("DELETE FROM recipe_input")
+        conn.execute("DELETE FROM recipe_output")
+        conn.execute("DELETE FROM recipe")
+        conn.execute("DELETE FROM item_tag")
+        conn.executemany(
+            "INSERT INTO recipe VALUES (?,?,?,?,?,?,?,?,?,?)", recipe_rows)
+        conn.executemany(
+            "INSERT INTO recipe_input VALUES (?,?,?,?,?,?)", input_rows)
+        conn.executemany(
+            "INSERT INTO recipe_output VALUES (?,?,?,?,?,?,?)", output_rows)
+        conn.executemany("INSERT INTO item_tag VALUES (?,?)", item_tags)
+        conn.commit()
 
 
 def search(db_path: str, keyword: str, limit: int = 10) -> list[dict[str, Any]]:

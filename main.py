@@ -771,7 +771,26 @@ class MCManagerPlugin(Star):
         """
         data_dir = self.kb.data_dir if self.kb is not None else None
         return cmd_kb.search_commands(keyword, limit, data_dir=data_dir)
-    
+
+    @filter.llm_tool(name="get_recipes")
+    async def tool_get_recipes(self, event: AstrMessageEvent, item: str,
+                               direction: str = "howto", limit: int = 8) -> str:
+        """查询MC配方（无需权限）
+
+        在配方知识库里查某个物品的配方：direction=howto 查「怎么做」（按产物查），
+        direction=uses 查「用途」（按材料反查）。返回按机器分组的摘要，含输入、输出、
+        数量、概率和时间。物品可以写中文名、英文名或完整ID；不确定ID时先用 search_mc_items 查。
+        配方来自服务器 mods/ 的静态扫描，KubeJS 动态增删以游戏内 JEI 为准。
+
+        Args:
+            item(string): 物品中文名、英文名或完整ID，如「铁锭」「iron_ingot」「minecraft:iron_ingot」
+            direction(string): howto=怎么做（按产物查），uses=用途（按材料反查），默认 howto
+            limit(number): 最多返回条数，默认8
+        """
+        if self.kb is None:
+            return "配方知识库不可用（插件数据目录初始化失败），请查看日志"
+        return self.kb.search_recipes(item, direction, limit)
+
     @filter.llm_tool(name="send_to_qq_group")
     async def tool_send_to_qq_group(self, event: AstrMessageEvent, message: str) -> str:
         """向绑定的QQ群发送消息

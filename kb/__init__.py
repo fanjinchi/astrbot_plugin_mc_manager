@@ -12,7 +12,7 @@ except ImportError:  # 允许脱离 AstrBot 环境独立测试/复现（脚本�
 
     logger = logging.getLogger("mc_manager.kb")
 
-from . import builder, commands, query, store
+from . import builder, commands, query, recipe_query, store
 
 __all__ = ["KnowledgeBase"]
 
@@ -89,6 +89,15 @@ class KnowledgeBase:
             limit = 10
         rows = store.search(self.db_path, keyword, limit)
         return query.format_search(keyword, rows, limit)
+
+    def search_recipes(self, keyword: str, direction: str = "howto", limit: int = 8) -> str:
+        """返回给 LLM 的配方查询文案。"""
+        if not self.enabled:
+            return ("配方知识库未配置：请管理员在插件配置里填写 mc_server_dir（MC 服务器根目录）"
+                    "并运行 /mc_kb_rebuild。")
+        if not store.is_built(self.db_path):
+            return "配方知识库尚未构建。请让管理员运行 /mc_kb_rebuild 重建后再查询。"
+        return recipe_query.search(self.db_path, keyword, direction, limit)
 
     def status(self) -> str:
         if not self.enabled:

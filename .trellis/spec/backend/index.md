@@ -24,6 +24,7 @@
 | [Logging Guidelines](./logging-guidelines.md) | logger 来源、级别用法、消息格式、不该记什么 | Filled |
 | [Runtime Dump Contract](./runtime-dump.md) | `/mc_kb_dump` 跨层契约：JS 产物 schema、`[rd] DONE` 完成信号、RCON 超时、回执矩阵 | Filled |
 | [MC Chat Bridge Contract](./mc-bridge.md) | 游戏内聊天 → 群转发 ↔ 伪造事件管线的双路契约：`wake_prefix` 剥离、事件文本选择、命令静默拒绝矩阵 | Filled |
+| [Recipe KB Contract](./recipe-kb.md) | 配方知识库：数据来源、表结构、抽取规则、查询语义与降级措辞 | Filled |
 
 配套的通用思维指南在 [../guides/](../guides/index.md)（已预填，未按本项目定制）。
 
@@ -37,6 +38,7 @@
 | 改日志监控链路 | logging-guidelines → directory-structure |
 | 改运行时 dump / `/mc_kb_dump` | runtime-dump → directory-structure → error-handling |
 | 改喊话 / 聊天互通（`mc喊话`、`mc_bridge_prefix`、群绑定） | mc-bridge → directory-structure → error-handling |
+| 改配方知识库 / `get_recipes` | recipe-kb → directory-structure → error-handling |
 | 改配置项 | database-guidelines（配置落点）→ quality-guidelines（第 7 条） |
 | 不确定代码放哪 | directory-structure |
 

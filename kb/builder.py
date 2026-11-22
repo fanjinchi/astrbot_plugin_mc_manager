@@ -15,7 +15,14 @@ import time
 from collections import Counter
 from typing import Optional
 
-from . import cfpa, scanner, store, vanilla
+try:
+    from astrbot.api import logger
+except ImportError:  # 允许脱离 AstrBot 环境独立测试/复现（脚本直跑）
+    import logging
+
+    logger = logging.getLogger("mc_manager.kb.builder")
+
+from . import cfpa, recipes, scanner, store, vanilla
 
 _ID_RE = re.compile(r"^[a-z0-9_.\-]+:[a-z0-9_./\-]+$")
 _DUMP_KINDS = ("item", "block", "entity", "fluid")
@@ -413,8 +420,14 @@ def rebuild(server_dir: str, data_dir: str, db_path: Optional[str] = None, mc_ve
         if row["namespace"] == "minecraft" and not row.get("mod_name"):
             row["mod_name"] = "原版"
 
-    # 6) 统计 + 落库
+    # 6) 统计 + 配方知识库（独立事务；失败只告警，不阻断物品库）
     stats = _final_stats(rows)
+    try:
+        stats["recipes"] = recipes.rebuild(server_dir, db_path, log=log)
+    except Exception as exc:  # 配方失败不能拖垮物品库
+        logger.exception("配方知识库重建失败")
+        stats["recipes"] = {"status": "failed", "error": str(exc)}
+        warnings.append("配方知识库重建失败：%s" % exc)
     if not cfpa_result.zh:
         if not cfpa_auto_download:
             cfpa_note = "已关闭自动下载，且数据目录 cfpa/ 里没有 zip"

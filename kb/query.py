@@ -78,6 +78,13 @@ def format_status(meta: Optional[dict]) -> str:
             van.get("entities", 0), van.get("zh_source") or "无（仅英文）"),
         "CFPA：%s %s" % (cf.get("name") or "未使用", cf.get("tag") or ""),
     ]
+    rec = st.get("recipes") or {}
+    if rec.get("status") == "published":
+        lines.append("配方：%d 条 / %d 种类型（未解析 %d，死配方 %d）" % (
+            rec.get("count", 0), rec.get("types", 0), rec.get("unparsed", 0),
+            rec.get("dead", 0)))
+    elif rec.get("status") == "failed":
+        lines.append("⚠️ 配方知识库重建失败：%s" % rec.get("error"))
     if st.get("warnings"):
         lines.append("告警 %d 条（最新：%s）" % (len(st["warnings"]), st["warnings"][-1]))
     return "\n".join(lines)
@@ -132,6 +139,14 @@ def format_rebuild(stats: dict) -> str:
     if cmd.get("status") == "published":
         lines.append("命令快照：%d 条用法 / %d 个根命令（来源 %s），search_mc_commands 已可查询" % (
             cmd.get("count", 0), cmd.get("roots", 0), cmd.get("producer") or "未知"))
+    rec = stats.get("recipes") or {}
+    if rec.get("status") == "published":
+        lines.append("配方：%d 条 / %d 种类型（输入 %d 槽，输出 %d 槽，tag %d 条；未解析 %d，死配方 %d）" % (
+            rec.get("count", 0), rec.get("types", 0), rec.get("inputs", 0),
+            rec.get("outputs", 0), rec.get("tags", 0), rec.get("unparsed", 0),
+            rec.get("dead", 0)))
+    elif rec.get("status") == "failed":
+        lines.append("⚠️ 配方知识库重建失败：%s" % rec.get("error"))
     if stats.get("warnings"):
         lines.append("⚠️ 告警：")
         for msg in stats["warnings"][:6]:

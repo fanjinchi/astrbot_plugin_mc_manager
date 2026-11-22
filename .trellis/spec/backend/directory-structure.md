@@ -49,7 +49,9 @@ astrbot_plugin_mc_manager/
 │   ├── builder.py          # 编排扫描→原版→CFPA→自定义→dump→落库→统计
 │   ├── store.py            # SQLite schema + 读写（每次操作各自连接）
 │   ├── query.py            # 查询/回执/状态的对外文案
-│   └── commands.py         # 命令知识库：原版内置清单 + 运行时命令快照（校验/原子发布/导入/查询）
+│   ├── commands.py         # 命令知识库：原版内置清单 + 运行时命令快照（校验/原子发布/导入/查询）
+│   ├── recipes.py          # 配方知识库：扫 jar/datapack 配方 JSON、条件求值、槽位抽取、tag 展开
+│   └── recipe_query.py     # 配方查询：物品解析、howto/uses、分组摘要与降级文案
 ├── assets/
 │   ├── vanilla_commands.json   # 原版命令固定知识库（随插件分发，非派生缓存）
 │   └── runtime_dump.js         # KubeJS 运行时注册表 + 命令树导出脚本（可选增强，JsonIO 直写 *.json）
@@ -82,7 +84,7 @@ astrbot_plugin_mc_manager/
 |---|---|
 | 新增一条 MC 命令能力 | `tools/` 最接近的模块加 `async def`，再在 `main.py` 包一层 `@filter.llm_tool` |
 | 新增一个 LLM 工具 | `main.py` 的 `tool_*`；实现下沉到 `tools/` |
-| 新增知识库能力（扫新来源/新查询） | `kb/` 对应模块；装配仍只在 `main.py` |
+| 新增知识库能力（扫新来源/新查询） | `kb/` 对应模块；装配仍只在 `main.py`（配方见 `recipe-kb.md`） |
 | 改命令快照契约 / 查询聚合 | `kb/commands.py`（校验、原子发布、导入、聚合都在这里）；生产者侧改动见 runtime-dump.md |
 | 改 RCON help 采集 / 新扫描入口 | `rcon_help.py`（传输/解析/编排）+ `rcon_client.py` 的 `scan_help_commands()` + `main.py` 的 `/mc_kb_rcon_scan`；契约见 runtime-dump.md |
 | 新增运行时 dump / 知识库重建编排 | `runtime_dump.py`（编排 + 纯函数）；指令仍在 `main.py` |
@@ -97,7 +99,7 @@ astrbot_plugin_mc_manager/
 1. `tools/<模块>.py` 加 `async def xxx(...) -> str`，docstring 按 LLM 工具格式写（见 quality-guidelines）。
 2. `main.py` 加 `@filter.llm_tool(name="xxx")` 的 `tool_xxx`：先 `_check_permission`，再 `await tools.xxx(...)`。
 
-注意：插件刻意只保留少量高价值专用工具（12 个）。低频命令**不新增专用工具**，由 `execute_command`
+注意：插件刻意只保留少量高价值专用工具（13 个）。低频命令**不新增专用工具**，由 `execute_command`
 通用工具兜底，LLM 通过 `search_mc_commands` 查用法。新增专用工具前先确认它足够高频或带有
 execute_command 替代不了的附加逻辑（中文映射、ID 归一化、权限粒度）。
 

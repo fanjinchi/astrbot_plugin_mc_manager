@@ -97,7 +97,7 @@ async def give_item(player: str, item: str, count: int = 1) -> str:
 ### 3. 权限
 
 `_check_permission` 先行，返回 `(bool, 错误文案)`。免检只读工具必须能在 `grep -n "无需权限"` 里查到，
-新增免检项要在这里列名。当前 3 个：`list_players`、`search_mc_items`、`search_mc_commands`
+新增免检项要在这里列名。当前 4 个：`list_players`、`search_mc_items`、`search_mc_commands`、`get_recipes`
 （物品/命令知识库查询）。whitelist/banlist 属管理功能（游戏内 3 级权限），查询也走 `execute_command`。
 
 `@filter.command` 指令默认也要权限检查（知识库的 `mc_kb_rebuild` / `mc_kb_status` 都是管理员指令）。

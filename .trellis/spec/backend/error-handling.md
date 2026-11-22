@@ -135,13 +135,13 @@ except:
 
 ## Common Mistakes
 
-- **在 `tool_*` 里 raise。** 模型拿到的是框架异常而不是可读原因；现有 12 个工具（`grep -c 'async def tool_'`）无一例外都是返回字符串。
+- **在 `tool_*` 里 raise。** 模型拿到的是框架异常而不是可读原因；现有 13 个工具（`grep -c 'async def tool_'`）无一例外都是返回字符串。
 - **对 `execute_async` 的结果做 `if not result:` 判断。** 成功无输出时返回固定文案（真值），失败时是
   `错误:` 前缀；用前缀判断，别用真假值。
 - **给整个 LLM 工具再包一层 try/except 兜底。** 现有代码不这样做（靠 execute_async 不抛），重复兜底只会
   丢堆栈、把可定位的 bug 变成"未知错误"。
-- **忘记权限检查。** 新工具默认必须 `_check_permission`；免检只有 3 个只读工具：
-  `list_players`、`search_mc_items`、`search_mc_commands`（物品/命令知识库查询）。
+- **忘记权限检查。** 新工具默认必须 `_check_permission`；免检只有 4 个只读工具：
+  `list_players`、`search_mc_items`、`search_mc_commands`、`get_recipes`（物品/命令/配方知识库查询）。
   知识库的 `mc_kb_rebuild` / `mc_kb_status` 是管理员指令，同样走 `_check_permission`。
 - **依赖 `is_admin()` 的返回类型。** `main.py:447-470` 声明 `-> bool`，但非管理员路径走完分支隐式返回
   `None`；`if not self.is_admin(...)` 靠假值侥幸成立。新代码不要依赖它返回严格 bool（修的时候补

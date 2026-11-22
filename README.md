@@ -189,6 +189,7 @@ LLM 不确定命令写法时会先查 `search_mc_commands` 内置命令知识库
 ### 🟢 信息查询（🆓 无需权限）
 - ✅ 查看在线玩家（list_players）
 - ✅ 搜索物品/方块/实体知识库（search_mc_items）
+- ✅ 查询配方（get_recipes）：按产物查「怎么做」、按材料反查「用途」，按机器分组
 - ✅ 搜索MC命令用法（search_mc_commands）：内置原版清单 + 服务器导出的模组命令树；原版命令可直接用中文描述搜，
   模组命令用英文根名/参数概念词搜（中文意图先提炼成英文词，多个词空格隔开、顺序不限）
 
@@ -212,6 +213,7 @@ LLM 不确定命令写法时会先查 `search_mc_commands` 内置命令知识库
 
 ### 📚 物品知识库
 - ✅ 搜索物品/方块/实体（search_mc_items）🆓
+- ✅ 查询配方（get_recipes）🆓
 - ✅ 重建知识库（/mc_kb_rebuild）🔒
 - ✅ 一键导出运行时数据并重建（/mc_kb_dump）🔒
 - ✅ 通过 RCON help 采集命令树（/mc_kb_rcon_scan）🔒
@@ -334,6 +336,27 @@ AstrBot 与 MC 不同机时，把 `runtime_dump/` 目录拷到插件数据目录
 - 失败与缓存优先级：传输/解析/首末根集合校验失败都保留旧快照；发布仍是原子替换，坏快照被拒绝。
 - 重载/禁用插件会取消进行中的扫描并关闭扫描 socket，不让旧实例继续写 RCON。
 
+### 配方知识库（静态扫描）
+
+`/mc_kb_rebuild` 会顺带扫描 `mods/*.jar`、`world/datapacks/` 与 `kubejs/data/` 里的配方 JSON，
+落进同一个 `items.db`，新增免权限只读工具 `get_recipes`：
+
+- `get_recipes(item, direction="howto")`：查「某物品怎么做」（按产物查）。
+- `get_recipes(item, direction="uses")`：查「某物品能用来做什么」（按材料反查，tag 输入会展开）。
+
+返回按机器分组的摘要（机器中文名、输入/输出、数量、概率、时间），每类最多 2 条、总数默认 8 条，
+避免 `minecraft:stick` 这类 1,000+ 条配方把上下文撑爆。物品可以写中文名、英文名或完整 ID；
+名字匹配到多个物品时会返回候选列表让 LLM 追问。
+
+边界：
+
+- 只做静态扫描。KubeJS 脚本的 `event.add` / `event.remove` 看不到，查询结果会提示「以游戏内 JEI 为准」。
+- `forge:conditional` 会拆开：`forge:false` 丢弃；能静态判定的条件（`mod_loaded` 等）判定，
+  判不了的保留并标注「条件配方，以游戏内为准」。
+- 死配方（配方类型所属 mod 没装）不落库；`recipes/` 目录里的营养值表等非配方数据会被过滤。
+- 解析不了的配方类型会保留原始 JSON 并标「暂未解析」，查询时明确区分「没有配方」和「我们没解析」。
+- 重建时间增加约 3~5 秒（实测 CTI0.46 26,829 条 / 3.0 秒，Farming 28,341 条 / 3.3 秒）。
+
 ### 限制与说明
 
 - **AstrBot 与 MC 服务器不同机时无法离线扫描 jar**（RCON 不提供文件访问）。此时可把 CFPA zip 手动放进数据目录的 `cfpa/`；知识库本身仍需要同机或挂载同一目录。
@@ -353,6 +376,7 @@ AstrBot 与 MC 不同机时，把 `runtime_dump/` 目录拷到插件数据目录
 - `list_players` - 查看在线玩家
 - `search_mc_items` - 搜索物品知识库（物品/方块/实体的 ID 与中英文名）
 - `search_mc_commands` - 搜索 MC 命令用法（内置原版清单 + 可选的运行时命令树快照）
+- `get_recipes` - 查询配方（怎么做/用途，按机器分组，含输入输出与概率）
 
 ### 🔴 需要权限（管理操作）
 所有其他工具默认都需要管理员权限；开启 `enable_mc_player_admin` 后，MC 游戏内的玩家可经 AI 使用，包括：
@@ -419,6 +443,13 @@ AstrBot 与 MC 不同机时，把 `runtime_dump/` 目录拷到插件数据目录
 3. 查看AstrBot日志获取详细错误信息
 
 ## 📝 更新日志
+
+### v1.6.0
+- ✨ 新增配方知识库：`/mc_kb_rebuild` 顺带扫描 `mods/*.jar`、`world/datapacks/`、`kubejs/data/` 的配方 JSON
+  - 新增免权限只读工具 `get_recipes(item, direction=howto|uses, limit=8)`，按机器分组返回输入/输出/数量/概率/时间
+  - 支持 `forge:conditional`/`meadow:conditional` 拆分、tag 合并与递归展开、死配方过滤、未解析类型降级
+  - 扫描 mods、datapacks、kubejs 以及原版/Forge 基础包的 tag 与配方
+  - 配方表与物品表同库（`items.db`），重建时间增加约 3~5 秒
 
 ### v1.5.0
 - ✨ 新增 `/mc_kb_dump`：一条指令完成运行时 dump 与知识库重建

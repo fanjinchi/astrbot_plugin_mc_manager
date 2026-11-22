@@ -63,6 +63,6 @@ from astrbot.api import logger
 - **RCON 密码 / 任何配置密钥**。现状正确：连接日志只打 `host:port`（`main.py:115`、`rcon_client.py:53`），
   `rcon_password` 从未进日志。新增配置项同理。
 - **完整 UMO 串**（含群号）不要进日志或返回给模型；报错时说明缺哪个配置项即可（`main.py:647-649`）。
-- **每个 LLM 工具的逐次 info 日志**：现有 12 个 `tool_*` 里一条日志都没有，调用链由 `execute_async` 那条
+- **每个 LLM 工具的逐次 info 日志**：现有 13 个 `tool_*` 里一条日志都没有，调用链由 `execute_async` 那条
   命令日志覆盖。新增工具不要加 `logger.info("调用工具 xxx")`。
 - **循环里的逐条 debug 刷屏**（如每个玩家一行）；心跳/重连已有节流，别在热路径加日志。
