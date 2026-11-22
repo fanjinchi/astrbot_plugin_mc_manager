@@ -1,0 +1,8 @@
+{"file":".trellis/spec/backend/index.md","reason":"backend 规范索引与阅读顺序。"}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"新增 kb 模块的目录职责与依赖方向。"}
+{"file":".trellis/spec/backend/error-handling.md","reason":"扫描/解析失败的错误面与返回值约定。"}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"LLM 工具契约、验证方式、提交约定。"}
+{"file":".trellis/spec/backend/database-guidelines.md","reason":"SQLite 派生缓存与配置落点约定。"}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"重建/扫描日志级别与格式。"}
+{"file":".trellis/tasks/archive/2026-10/10-21-modded-item-knowledge/research/03-recipes-and-jei.md","reason":"配方格式、DDL 草案、陷阱与实测数字。"}
+{"file":".trellis/tasks/archive/2026-10/10-21-modded-item-knowledge/research/05-synthesis.md","reason":"推荐架构、工具形态与风险。"}
