@@ -232,4 +232,26 @@
 
 ### Next Steps
 
-- 尚未进行真实 MC 服务器重启及 `/mc_kb_dump` 真机验证。
+- ~~尚未进行真实 MC 服务器重启及 `/mc_kb_dump` 真机验证。~~ 2026-11-09 用户确认：离线副本即真实服务器的复制，视为等效证据，此项无需执行（waived）。
+
+
+## Session 8: 二期配方知识库落地（静态扫描 + get_recipes）
+<!-- trellis-session: v=2 fp=4699ef03ee206238 -->
+
+**Date**: 2026-11-22
+**Task**: 二期配方知识库落地（静态扫描 + get_recipes）
+**Branch**: `master`
+
+### Summary
+
+实现二期配方知识库：静态扫描 mods/datapacks/kubejs 配方 JSON，落 items.db（recipe/recipe_input/recipe_output/item_tag），新增 get_recipes(howto/uses) 工具；真实数据 CTI 26,829 条 / Farming 28,341 条，重建 3 秒级。四轮独立复审修复：tag 合并/replace、条件配方、死配方过滤、数组/嵌套输入、多槽 input、覆盖先删后写（含 0 字节）、序列组装权重池、nbt 输出兜底、chance 归一化等；测试 49 例配方 / 全套 195 项。新建 issue #9（非 KubeJS 魔改来源）、#10（长尾未解析类型分层）、#11（KubeJS 运行时校准评估）。已知边界：KubeJS server_scripts 运行时增删未覆盖，查询降级「以游戏内 JEI 为准」。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4e7f833` | feat(recipe): 新增模组配方知识库与 get_recipes 工具 |
+
+### Status
+
+[OK] **Completed**
