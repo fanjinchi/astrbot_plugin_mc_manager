@@ -1,0 +1,10 @@
+{"file":".trellis/tasks/11-25-fluid-recipe-query/prd.md","reason":"父任务来源需求和跨子任务验收"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/design.md","reason":"共享槽位、schema、查询和降级契约"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/implement.md","reason":"验证命令与真实查询集"}
+{"file":".trellis/tasks/11-25-fluid-recipe-core/prd.md","reason":"通用流体格式的独立交付和验收"}
+{"file":".trellis/tasks/11-25-fluid-recipe-core/design.md","reason":"通用归一化、Amadron 和调用方迁移设计"}
+{"file":".trellis/tasks/11-25-fluid-recipe-core/implement.md","reason":"本子任务执行清单与门禁"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/research/fluid-recipe-audit.md","reason":"真实流体形状与其他科技模组通用性证据"}
+{"file":".trellis/spec/backend/recipe-kb.md","reason":"现有扫描、存储、查询和测试约定"}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"LLM 工具与验证约束"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/research/popular-tech-mod-fluid-recipes-summary.md","reason":"IEp/Thermal/数据表等真实字段和暂不支持语义的官方来源"}

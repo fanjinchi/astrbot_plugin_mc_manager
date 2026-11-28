@@ -1,0 +1,8 @@
+{"file":".trellis/tasks/11-25-fluid-recipe-core/prd.md","reason":"核对通用流体子任务全部验收"}
+{"file":".trellis/tasks/11-25-fluid-recipe-core/design.md","reason":"核对通用化边界和调用方迁移"}
+{"file":".trellis/tasks/11-25-fluid-recipe-core/implement.md","reason":"核对执行清单、门禁和回滚点"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/design.md","reason":"核对共享 schema、查询、标签和数量契约"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/implement.md","reason":"核对真实查询与全量验证要求"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/research/fluid-recipe-audit.md","reason":"对照真实样本检查漏槽和过度按模组适配"}
+{"file":".trellis/spec/backend/recipe-kb.md","reason":"检查现有行为兼容与文档同步"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/research/popular-tech-mod-fluid-recipes-summary.md","reason":"核对通用别名、数据表防护及 Thermal/Ad Astra 范围边界"}

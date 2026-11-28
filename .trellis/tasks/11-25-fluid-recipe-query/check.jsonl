@@ -1,0 +1,13 @@
+{"file": ".trellis/tasks/11-25-fluid-recipe-query/prd.md", "reason": "逐项核对 AC1-AC11 和范围边界"}
+{"file": ".trellis/tasks/11-25-fluid-recipe-query/design.md", "reason": "核对共享契约和事实归属"}
+{"file": ".trellis/tasks/11-25-fluid-recipe-query/implement.md", "reason": "核对验证命令、临时库和覆盖审计要求"}
+{"file": ".trellis/tasks/11-25-fluid-recipe-core/prd.md", "reason": "核对通用流体子任务验收"}
+{"file": ".trellis/tasks/11-25-fluid-recipe-core/design.md", "reason": "核对通用形状、Amadron 与调用方迁移"}
+{"file": ".trellis/tasks/11-25-fluid-recipe-core/implement.md", "reason": "核对子任务一执行清单与门禁"}
+{"file": ".trellis/tasks/11-25-chemical-recipe-semantics/prd.md", "reason": "核对双向与化学品子任务验收"}
+{"file": ".trellis/tasks/11-25-chemical-recipe-semantics/design.md", "reason": "核对最小化学品范围与 Rotary 拆分"}
+{"file": ".trellis/tasks/11-25-chemical-recipe-semantics/implement.md", "reason": "核对子任务二执行清单与门禁"}
+{"file": ".trellis/tasks/11-25-fluid-recipe-query/research/fluid-recipe-audit.md", "reason": "对照真实样本识别部分解析和统计误判"}
+{"file": ".trellis/spec/backend/recipe-kb.md", "reason": "检查文档与既有配方契约的一致性"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "检查测试、工具说明和静态检查要求"}
+{"file": ".trellis/tasks/11-25-fluid-recipe-query/research/popular-tech-mod-fluid-recipes-summary.md", "reason": "核对特殊语义、数据表和未安装模组是否被错误扩大进当前范围"}

@@ -1,0 +1,29 @@
+{
+  "id": "fluid-recipe-query",
+  "name": "fluid-recipe-query",
+  "title": "补全流体配方解析与查询",
+  "description": "补全 CTI 与 Farming 真实整合包中的流体配方抽取，扩展现有 get_recipes 支持物品/流体及相关化学品查询，并用临时数据库完成真实问题验收。",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "guigui",
+  "assignee": "guigui",
+  "createdAt": "2026-11-25",
+  "completedAt": null,
+  "branch": "master",
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "11-25-fluid-recipe-core",
+    "11-25-chemical-recipe-semantics"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

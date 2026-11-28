@@ -1,0 +1,9 @@
+{"file":".trellis/tasks/11-25-fluid-recipe-query/prd.md","reason":"父任务需求、范围和跨子任务验收标准"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/design.md","reason":"共享槽位、schema、查询、逻辑配方与降级契约"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/implement.md","reason":"子任务顺序、真实验证和回滚门禁"}
+{"file":".trellis/tasks/11-25-fluid-recipe-core/implement.md","reason":"子任务一执行清单与门禁"}
+{"file":".trellis/tasks/11-25-chemical-recipe-semantics/implement.md","reason":"子任务二执行清单与门禁"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/research/fluid-recipe-audit.md","reason":"真实整合包字段、样本和通用性审计证据"}
+{"file":".trellis/spec/backend/recipe-kb.md","reason":"现有配方知识库跨层契约"}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"测试、静态检查和 LLM 工具约束"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/research/popular-tech-mod-fluid-recipes-summary.md","reason":"热门科技模组官方源码/JSON 调研与当前/后续范围划分"}

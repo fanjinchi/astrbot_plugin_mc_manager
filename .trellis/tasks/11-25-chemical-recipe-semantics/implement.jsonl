@@ -1,0 +1,8 @@
+{"file":".trellis/tasks/11-25-fluid-recipe-query/prd.md","reason":"父任务来源需求和跨子任务验收"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/design.md","reason":"共享化学品、查询与多逻辑配方契约"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/implement.md","reason":"验证命令与真实查询集"}
+{"file":".trellis/tasks/11-25-chemical-recipe-semantics/prd.md","reason":"双向与化学品子任务交付和验收"}
+{"file":".trellis/tasks/11-25-chemical-recipe-semantics/design.md","reason":"气体、泥浆映射和 Rotary 拆分设计"}
+{"file":".trellis/tasks/11-25-chemical-recipe-semantics/implement.md","reason":"本子任务执行清单与门禁"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/research/fluid-recipe-audit.md","reason":"Mekanism 真实字段和语义证据"}
+{"file":".trellis/spec/backend/recipe-kb.md","reason":"现有抽取、查询和覆盖清理约定"}

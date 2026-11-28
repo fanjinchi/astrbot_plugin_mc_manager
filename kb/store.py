@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from collections.abc import Iterable
 from typing import Any, Optional
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS items (
@@ -67,11 +67,23 @@ CREATE TABLE IF NOT EXISTS item_tag (
   item_id TEXT NOT NULL,
   PRIMARY KEY (tag, item_id)
 );
+CREATE TABLE IF NOT EXISTS fluid_tag (
+  tag TEXT NOT NULL,
+  fluid_id TEXT NOT NULL,
+  PRIMARY KEY (tag, fluid_id)
+);
+CREATE TABLE IF NOT EXISTS gas_tag (
+  tag TEXT NOT NULL,
+  gas_id TEXT NOT NULL,
+  PRIMARY KEY (tag, gas_id)
+);
 CREATE INDEX IF NOT EXISTS ix_in_ref ON recipe_input(ref);
 CREATE INDEX IF NOT EXISTS ix_in_tag ON recipe_input(kind, ref);
 CREATE INDEX IF NOT EXISTS ix_out_ref ON recipe_output(ref);
 CREATE INDEX IF NOT EXISTS ix_rec_type ON recipe(recipe_type);
 CREATE INDEX IF NOT EXISTS ix_tag_item ON item_tag(item_id);
+CREATE INDEX IF NOT EXISTS ix_fluid_tag_fluid ON fluid_tag(fluid_id);
+CREATE INDEX IF NOT EXISTS ix_gas_tag_gas ON gas_tag(gas_id);
 """
 
 
@@ -149,7 +161,9 @@ def load_meta(db_path: str) -> Optional[dict[str, Any]]:
 
 
 def write_recipes(db_path: str, recipes: list[dict[str, Any]],
-                  item_tags: list[tuple[str, str]]) -> None:
+                  item_tags: list[tuple[str, str]],
+                  fluid_tags: list[tuple[str, str]],
+                  gas_tags: list[tuple[str, str]]) -> None:
     """全量重建配方表：单事务 DELETE + 批量插入，重复重建不会长出重复行。
 
     recipes 里每条记录自带 inputs / outputs 列表；主键由本函数按顺序分配，
@@ -188,6 +202,8 @@ def write_recipes(db_path: str, recipes: list[dict[str, Any]],
         conn.execute("DELETE FROM recipe_output")
         conn.execute("DELETE FROM recipe")
         conn.execute("DELETE FROM item_tag")
+        conn.execute("DELETE FROM fluid_tag")
+        conn.execute("DELETE FROM gas_tag")
         conn.executemany(
             "INSERT INTO recipe VALUES (?,?,?,?,?,?,?,?,?,?)", recipe_rows)
         conn.executemany(
@@ -195,6 +211,8 @@ def write_recipes(db_path: str, recipes: list[dict[str, Any]],
         conn.executemany(
             "INSERT INTO recipe_output VALUES (?,?,?,?,?,?,?)", output_rows)
         conn.executemany("INSERT INTO item_tag VALUES (?,?)", item_tags)
+        conn.executemany("INSERT INTO fluid_tag VALUES (?,?)", fluid_tags)
+        conn.executemany("INSERT INTO gas_tag VALUES (?,?)", gas_tags)
         conn.commit()
 
 

@@ -119,22 +119,28 @@ def _howto(db_path, item_id):
     sql = """
     SELECT DISTINCT r.id, r.recipe_id, r.recipe_type, r.time_ticks, r.xp, r.conditional, r.parsed
     FROM recipe r JOIN recipe_output o ON o.recipe_pk = r.id
-    WHERE (o.kind = 'item' AND o.ref = ?)
+    WHERE (o.kind IN ('item', 'fluid', 'gas', 'slurry') AND o.ref = ?)
        OR (o.kind = 'tag' AND o.ref IN (SELECT tag FROM item_tag WHERE item_id = ?))
+       OR (o.kind = 'fluid_tag' AND o.ref IN (SELECT tag FROM fluid_tag WHERE fluid_id = ?))
+       OR (o.kind = 'gas_tag' AND o.ref IN (SELECT tag FROM gas_tag WHERE gas_id = ?))
     """
+    params = (item_id, item_id, item_id, item_id)
     with closing(_connect(db_path)) as conn:
-        return [_row(r) for r in conn.execute(sql, (item_id, item_id)).fetchall()]
+        return [_row(r) for r in conn.execute(sql, params).fetchall()]
 
 
 def _uses(db_path, item_id):
     sql = """
     SELECT DISTINCT r.id, r.recipe_id, r.recipe_type, r.time_ticks, r.xp, r.conditional, r.parsed
     FROM recipe r JOIN recipe_input i ON i.recipe_pk = r.id
-    WHERE (i.kind = 'item' AND i.ref = ?)
+    WHERE (i.kind IN ('item', 'fluid', 'gas', 'slurry') AND i.ref = ?)
        OR (i.kind = 'tag' AND i.ref IN (SELECT tag FROM item_tag WHERE item_id = ?))
+       OR (i.kind = 'fluid_tag' AND i.ref IN (SELECT tag FROM fluid_tag WHERE fluid_id = ?))
+       OR (i.kind = 'gas_tag' AND i.ref IN (SELECT tag FROM gas_tag WHERE gas_id = ?))
     """
+    params = (item_id, item_id, item_id, item_id)
     with closing(_connect(db_path)) as conn:
-        return [_row(r) for r in conn.execute(sql, (item_id, item_id)).fetchall()]
+        return [_row(r) for r in conn.execute(sql, params).fetchall()]
 
 
 def _row(row):
@@ -246,12 +252,26 @@ def _ref_text(db_path, kind, ref, names, tag_cache):
             sample = "、".join(names.get(i, i) for i in examples)
             return "#%s（如 %s 等 %d 种）" % (ref, sample, count)
         return "#%s" % ref
+    if kind == "fluid_tag":
+        return f"#{ref}（流体标签）"
+    if kind == "gas_tag":
+        return f"#{ref}（气体标签）"
     if kind == "fluid":
-        return "%s（流体）" % ref
+        return f"{names.get(ref, ref)}（流体）"
+    if kind == "gas":
+        return f"{ref}（气体）"
+    if kind == "slurry":
+        return f"{ref}（泥浆）"
     return names.get(ref, ref)
 
 
-def _count_text(count_min, count_max):
+def _count_text(count_min, count_max, kind="item"):
+    if kind in ("fluid", "fluid_tag", "gas", "gas_tag", "slurry"):
+        if count_min <= 0:
+            return "数量未知"
+        if count_min == count_max:
+            return f"{count_min} mB"
+        return f"{count_min}~{count_max} mB"
     if count_min == count_max:
         return "×%d" % count_min
     return "×%d~%d" % (count_min, count_max)
@@ -270,7 +290,7 @@ def _format_recipe(db_path, row, detail, names, tag_cache):
             "%s %s"
             % (
                 _ref_text(db_path, i["kind"], i["ref"], names, tag_cache),
-                _count_text(i["count"], i["count"]),
+                _count_text(i["count"], i["count"], i["kind"]),
             )
             for i in group
         )
@@ -280,7 +300,7 @@ def _format_recipe(db_path, row, detail, names, tag_cache):
             "%s %s%s"
             % (
                 _ref_text(db_path, o["kind"], o["ref"], names, tag_cache),
-                _count_text(o["count_min"], o["count_max"]),
+                _count_text(o["count_min"], o["count_max"], o["kind"]),
                 "（%d%%）" % round(o["chance"] * 100) if o["chance"] < 1 else "",
             )
             for o in outputs
@@ -295,6 +315,12 @@ def _format_recipe(db_path, row, detail, names, tag_cache):
         line += "（%g 经验）" % row["xp"]
     if row.get("conditional") == "unknown":
         line += "（条件配方，以游戏内为准）"
+    if row.get("recipe_type") in (
+        "pneumaticcraft:thermo_plant",
+        "pneumaticcraft:fluid_mixer",
+        "pneumaticcraft:refinery",
+    ):
+        line += "（压力/温度等条件以 JEI 为准）"
     return line
 
 
@@ -309,10 +335,10 @@ def format_recipes(
     refs = set()
     for detail in details.values():
         for inp in detail["inputs"]:
-            if inp["kind"] == "item":
+            if inp["kind"] in ("item", "fluid"):
                 refs.add(inp["ref"])
         for out in detail["outputs"]:
-            if out["kind"] == "item":
+            if out["kind"] in ("item", "fluid"):
                 refs.add(out["ref"])
     names = _names(db_path, refs)
     tag_cache = {}

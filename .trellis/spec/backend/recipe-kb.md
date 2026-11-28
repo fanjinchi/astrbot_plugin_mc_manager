@@ -6,40 +6,41 @@
 
 ## Overview
 
-配方知识库是 `items.db` 里的派生缓存（`recipe` / `recipe_input` / `recipe_output` / `item_tag`），
-由 `/mc_kb_rebuild` 从 `mods/*.jar`、`world/datapacks/`、`kubejs/data/` 以及原版/Forge 基础包重建。
-删掉 `items.db` 重跑 `/mc_kb_rebuild` 可完整恢复，不是任何一份真相。
+配方知识库是 `items.db` 里的派生缓存（`recipe` / `recipe_input` / `recipe_output` / `item_tag` / `fluid_tag` / `gas_tag`），由 `/mc_kb_rebuild` 从 `mods/*.jar`、`world/datapacks/`、`kubejs/data/` 以及原版/Forge 基础包重建。删掉 `items.db` 重跑 `/mc_kb_rebuild` 可完整恢复，不是任何一份真相。
 
 代码落点：
 
 | 层 | 文件 | 职责 |
 |---|---|---|
-| 扫描/抽取/落库 | `kb/recipes.py` | `scan()` / `rebuild()`；条件求值、槽位抽取、tag 展开 |
-| 存储 | `kb/store.py` | `_SCHEMA` 里的四张表；`write_recipes()` 全量重建 |
-| 查询/文案 | `kb/recipe_query.py` | `search()`、物品解析、分组、降级措辞 |
+| 扫描/抽取/落库 | `kb/recipes.py` | `scan()` / `rebuild()`；条件求值、槽位抽取、三类 tag 展开、Rotary 变体 |
+| 存储 | `kb/store.py` | schema v3；`write_recipes()` 单事务全量重建 |
+| 查询/文案 | `kb/recipe_query.py` | 物品/流体/化学品解析、分组、降级措辞 |
 | 编排 | `kb/builder.py` | 物品统计后调用 `recipes.rebuild()`，失败只告警 |
 | 门面 | `kb/__init__.py` | `KnowledgeBase.search_recipes()` |
 | 装配 | `main.py` | `get_recipes` LLM 工具（免权限只读） |
 
 ---
 
-## 数据来源
+## 数据来源与覆盖
 
 按加载顺序：
 
-1. `libraries/net/minecraft/server/*/server-*-extra.jar`：原版 tag 与配方。
-2. `libraries/net/minecraftforge/forge/*/forge-*-universal.jar`：Forge tag。
-3. `libraries/net/neoforged/neoforge/*/neoforge-*-universal.jar`：NeoForge tag。
-4. `mods/*.jar`（含 jar-in-jar）：`data/<ns>/recipes?/**.json`、`data/<ns>/tags/items?/**.json`。
-5. `world/datapacks/*.zip` 与目录：同上；后处理，同名 recipe_id 覆盖前面的。
-6. `kubejs/data/**`：KubeJS 生成的静态 datapack 配方；同样后处理。
+1. 原版 server-extra、Forge/NeoForge universal 基础包。
+2. `mods/*.jar`（含 jar-in-jar）：`data/<ns>/recipes?/**.json`、物品/流体 tag，以及 Mekanism 气体 tag。
+3. `world/datapacks/*.zip` 与目录：同上，后处理覆盖。
+4. `kubejs/data/**`：静态 datapack 配方，后处理覆盖。
 
-覆盖是“先删后写”：处理一条 recipe 前先删同名旧记录（含条件拆分的 `#idx`），
-新配方即使因 `forge:false` 禁用、写成 `{}` 或被过滤，也不再保留旧记录。
+覆盖是“先删后写”：处理同名 recipe 前先删旧记录（含 `#idx` 多逻辑配方），禁用、空对象、坏 JSON 覆盖也不保留旧记录。不读 KubeJS `server_scripts` 的运行时增删。
 
-不读 KubeJS `server_scripts` 的 `event.add/remove`（运行时行为，静态无解）。
+tag 使用三套独立原始映射，分别处理 `replace`、递归引用与防环：
 
-## 表结构
+- `data/<ns>/tags/items?/**` → `item_tag(tag,item_id)`。
+- `data/<ns>/tags/fluids?/**` → `fluid_tag(tag,fluid_id)`。
+- `data/<pack>/tags/mekanism/gas/<name>.json` → `gas_tag(tag,gas_id)`；真实嵌套路径不是 `tags/gases`，`infuse_type` / `slurry` 不混入。
+
+---
+
+## schema v3
 
 ```sql
 recipe(id, recipe_id UNIQUE, recipe_type, source_jar, time_ticks, xp, energy,
@@ -47,93 +48,85 @@ recipe(id, recipe_id UNIQUE, recipe_type, source_jar, time_ticks, xp, energy,
 recipe_input(recipe_pk, slot, role, kind, ref, count)
 recipe_output(recipe_pk, slot, kind, ref, count_min, count_max, chance)
 item_tag(tag, item_id)
+fluid_tag(tag, fluid_id)
+gas_tag(tag, gas_id)
 ```
 
-- `recipe.recipe_id` 唯一；`parsed=0` 表示只存了 `raw_json`。
-- `recipe_input.role ∈ input|tool|container`；`kind ∈ item|tag|fluid`。
-- `recipe_output.kind ∈ item|fluid|tag`；`count_min/max/chance`。
-- `item_tag(tag, item_id)` 是 tag 递归展开缓存。
-- 不建 `pack` / `item_name` / `item_alias` / `recipe_category`：单服务器单库、复用 `items` 表、
-  v1 不做别名、机器中文名用 `kb/recipe_query.py` 的 `_MACHINE_LABELS`。
+- `recipe_input.role ∈ input|tool|container`。
+- `kind ∈ item|tag|fluid|fluid_tag|gas|gas_tag|slurry`；输出还支持相同资源类型。
+- `parsed=0` 表示只存了 `raw_json`；有输入无输出时保留降级记录。
+- 旧库未重建时，查询 SQL 引用 `fluid_tag` / `gas_tag` 会落到统一「尚未构建或版本过旧，请重建」错误面，不静默返回部分结果。
+- 重建中途失败由 `/mc_kb_status` 的配方失败态提示；不做在线迁移。
 
-## 抽取规则
+## 通用槽位抽取
 
 ### 输入
 
-- 有 `pattern` + `key` 就按 shaped 展开（不按 type 字符串判断，覆盖 `bf_blockpack:crafting_shaped`、
-  `create:mechanical_crafting` 等）；同字符出现 N 次合并 count=N。
-- `twilightforest:uncrafting` 的 pattern/key 描述被反合成的配方，输入取 `ingredient`。
-- `ars_nouveau:book_upgrade` 的序列化器只读 `ingredients`，pattern/key 是 datagen 遗留，忽略。
-- `minecraft:smithing*`：`template`/`base`/`addition`。
-- `ingredients` 列表 / `ingredient` 单值或数组 / `input` / `inputItem` / `cast` / `itemInput` /
-  `base_ingredient` / `pattern_item`（单值或数组）/ `inputs` 列表。
-- 多槽 `input` 类型（`industrialforegoing:dissolution_chamber`、`bloodmagic:alchemytable`、
-  `youkaisfeasts:kettle`/`cuisine_ordered`/`unordered_cooking`/`immediate_soup`）逐项计入，
-  重复项合并 count；其余类型的数组仍取第一个可解析项。
-- `tool` → role=tool；`carrier`/`container` → role=container。
-- `tconstruct:*` 的 `fluid` 作为输入。
-- `create:sequenced_assembly`：基础 `ingredient` + `sequence` 子步骤的 `ingredients`；
-  `transitionalItem` 不重复计入；sequence 材料按 `loops` 乘数量。
-- 数组输入（任选其一）取第一个可解析项作为代表；顶层 `ingredient`/`input`/`cast`/`pattern_item`
-  写成数组同样按此处理（多槽类型除外，见上）。
-- 嵌套 `{"ingredient": ...}` 递归下钻（`ad_astra:nasa_workbench`、`tconstruct:swappable_modifier`）。
+- 既有 shaped、smithing、`ingredients` / `ingredient` / `input` / `inputItem` / `cast` / `itemInput` / `base_ingredient` / `pattern_item` / `inputs`、多槽列表与嵌套 `ingredient` 规则保持不变。
+- 显式流体字段：`inputFluid`、`fluidInput`、`fluid_input`、`inputfluid`、`secondary_input`；对象、普通流体 ID 或 IF SNBT 字符串均可。
+- `input0/input1/input2` 只在通用引用已能判成 `fluid` / `fluid_tag` 时收集，不顺带修改普通物品编号槽位。
+- `fluidTag` / `fluid_tag` 是流体标签；`fluid` ID 优先于同对象中的 `fluidTag`。
+- 流体上下文中的 `id`、`name`、`tag` 按流体解释：TConstruct `name+amount`、Cyclic `mix` 的 `fluid|tag+count` 均不能落成物品。
+- Amadron 由 `type: FLUID|ITEM` 决定 `id+amount` 的资源类型与数量单位。
+- PNC `item_input` 保留物品侧；IEp 全小写 `inputfluid` 进入同一流体路径。
+- 根级 `fluid` 的角色按既有类型规则：TConstruct 输入，IE 装瓶/搅拌输入，发酵机等例外输出。
 
 ### 输出
 
-- 键：`result`/`results`/`output`/`outputs`/`outputItem`/`byproduct`/`byproducts`/`secondary`；
-  多个键同时存在时全部收集（例如 result + byproducts）。
-- `stack` 下钻（apotheosis:salvaging）；`nbt.Item.id` 正则兜底（touhou altar），item/id 优先。
-- 特殊：`aether:repairing` 输出=输入；`minecraft:smithing_trim` 输出=base；
-  `kaleidoscope_tavern:pressing_tub` 流体输出；`meadow:woodcutting` 的 `outputItem`；
-  `youkaisfeasts:immediate_soup` 的 `id`；`minecraft:stonecutting` 的字符串 result 用顶层 `count`，
-  dict result 回退通用抽取。
-- `{"tag": ...}` 输出保留 kind=tag；`howto` 查询会按 `item_tag` 反查成员。
-- `create:sequenced_assembly` 的 chance 是权重池：概率 = chance / Σchance，缺省权重 1.0；
-  落库前归一化。其它类型 >1 视为必定。
+- 通用键：`result` / `results` / `output` / `outputs` / `outputItem` / `itemOutput` / `item_output` / `byproduct` / `byproducts` / `secondary` / `secondary_result`。
+- 显式流体输出：`fluidOutput` / `fluid_output` / `outputFluid` / `resultfluid`；IF SNBT 与字典共用 `_fluid_stack()`，缺 Amount 记 0（未知），空 ID 或非正 amount 跳过。
+- IEp `secondary_result.chance` 可为字符串，沿用 `float()` 转换。
+- TConstruct `name` 流体输出与 Cyclic `mix` 使用显式流体上下文；对象同时有 `fluid` 和 `fluidTag` 时取明确 `fluid`。
+- Create `sequenced_assembly` 的 chance 仍按权重池归一；其它类型概率语义不在本任务改变，Thermal `chance>1` 留 #12。
 
-### 条件
+### 数量与空值
 
-- `forge:conditional`/`meadow:conditional` 拆包装：兼容复数 `recipes[]`（Forge）与单数 `recipe`（Meadow）。
-- 包装器顶层 `conditions` 与 entry 级 `conditions` 都参与求值。
-- `forge:false` → 丢弃；`forge:mod_loaded` 按已安装 modId 判定；
-  `forge:not`/`forge:and`/`forge:or` 递归；其余（`*:config`、`tag_empty`、`item_exists`）→ unknown。
-- unknown 保留并标 `conditional='unknown'`，查询文案加「条件配方，以游戏内为准」。
-- 覆盖是「先删后写」：后处理来源（datapack/kubejs）的同名 recipe 先删旧记录（含 `#idx`），
-  禁用（`forge:false`）、空（`{}`）、0 字节/坏 JSON 覆盖同样删除。
+- 物品使用 `count` / `min_count`；流体、气体、泥浆使用 `amount` 或既有 `count`，显示 mB。
+- Amadron `type: ITEM` 的 `amount` 是物品个数；Reaction 仅 `itemInput.amount` 归一为嵌套物品 `count`，不扩散到 sawing/combining。
+- 缺数量记 0，展示「数量未知」；`minecraft:empty` 或非正 amount 不形成流体槽位。
 
-### 死配方与数据表
+## Mekanism 目标语义
 
-- 死配方按 **recipe type 的命名空间** 判断：类型所属 mod 没装 → 跳过。
-  不能按配方文件命名空间判断（数据包会用任意命名空间，实测 Farming 有 273 条 `data/conditional/`）。
-- 无命名空间的 type（如 `stonecutting`）按 `minecraft` 处理。
-- 数据表黑名单 + 「既无输入也无输出」启发式跳过；有输入无输出 → `parsed=0` + `raw_json`。
+- `mekanism:reaction`：保留 `fluidInput`、`itemInput`、`gasInput`、`itemOutput`、`gasOutput`；气体为 `gas`，物品输出保留。
+- `mekanism:washing`：`fluidInput` + `slurryInput` → `output.slurry`，泥浆为独立 `slurry` 类型。
+- `mekanism:rotary`：在 `_process_recipe()` 中拆成两个内部变体：
+  1. `fluidInput` → `gasOutput`（流体→气体）。
+  2. `gasInput` → `fluidOutput`（气体→流体）。
+- Rotary 变体使用现有多叶子 `#idx` 和 `_drop_recipe()` 清理，缺输入或输出的方向不写入；`gasInput.tag` 为 `gas_tag`，通过 `gas_tag` 表按实际成员反查。
+- 不扩展 infusion、pigment、泥浆标签或全部 Mekanism 化学品。
 
-### tag
+## 非配方与暂不支持类型
 
-- 读 `data/<ns>/tags/items?/**.json`，`values` 支持字符串与 `{"id":...}`。
-- 同名 tag 默认追加（`replace=false`），只有 `replace=true` 才整体替换。
-- 递归展开 `#tag`，DFS + visited 防环；落 `item_tag`。
+`_DATA_TABLE_TYPES` 显式排除真实燃料、材料定义、世界生成与暂不支持类型，另有 `thermal:*_fuel` / `*_catalyst` 后缀规则和 `aether:*_placement_ban`。当前包括：
+
+- TConstruct `material` / `material_fluid` / `material_melting` / `table_filling` / `basin_filling` / `melting_fuel`。
+- IE generator_fuel、PNC fuel_quality/heat_properties、Cyclic generator_fluid、Thermal fuel/catalyst。
+- IF laser_drill_ore/laser_drill_fluid、IEp reservoirs、Create Ore Excavation drilling/extracting。
+- Ad Astra `fuel_conversion` / `oxygen_conversion` / `cryo_fuel_conversion` 是比例转化，不是燃料表；在 #13 完整比例语义前作为不支持类型跳过，防止伪物品配方。
+
+既无输入也无输出的对象同样跳过；有输入无输出按 `parsed=0` 保留。
 
 ## 查询语义
 
-- `resolve_item`：含 `:` 直接当 ID；否则精确名（英文名大小写不敏感）→ 子串；多候选返回列表让 LLM 追问。
-- `howto`：`recipe_output` 的 item 命中，或 tag 输出命中（`item_tag` 反查）；`SELECT DISTINCT` 去重。
-- `uses`：`recipe_input` 的 item 命中，或 tag 命中（`item_tag` 反查）。
-- 分组：按 `recipe_type`，每类最多 2 条，总数默认 8（上限 20）。
-- 文案：机器中文名 + 输入/输出 + 数量/概率/时间；未解析类型单独提示；
-  KubeJS 目录存在时提示「以游戏内 JEI 为准」。
+- `get_recipes(item, direction=howto|uses, limit=8)` 签名不变，`item` 可接受物品、流体或必要化学品 ID。
+- `howto` 直接匹配 `item` / `fluid` / `gas` / `slurry` 输出；`uses` 直接匹配这些类型输入。
+- `tag`、`fluid_tag`、`gas_tag` 分别通过 `item_tag`、`fluid_tag`、`gas_tag` 反查；泥浆只做完整 ID 直接匹配。
+- 名称解析复用 `items` 表；流体优先显示中文/英文名并标「流体」，气体/泥浆显示完整 ID 与类型，避免错误借用流体译名。
+- 物品数量显示 `×N`，流体/气体/泥浆显示 `N mB` 或「数量未知」。
+- 按 `recipe_type` 分组，每类最多 2 条，总数默认 8（上限 20）；概率、时间、条件配方和 KubeJS 降级保持既有行为。
+- PNC `thermo_plant` / `fluid_mixer` / `refinery` 追加「压力/温度等条件以 JEI 为准」；Amadron 不追加。
 
-## 失败与降级
+## 失败与后续边界
 
-- 单个 jar/JSON 解析失败 → 计数 + 告警，继续；单条配方抽取异常被 `scan()` 捕获，不中断整次扫描。
-- 配方重建整体失败 → 物品库保留，`stats["recipes"].status="failed"`，`/mc_kb_status` 显示。
-- 未解析类型 → `parsed=0` + `raw_json`；查询区分「没有配方」与「暂未解析」。
-- 死配方 → 不落库。
+- 单个 jar/JSON 或单条配方失败继续；未解析类型保留 `raw_json` 与「暂未解析」提示。
+- 配方重建整体失败不阻断物品库，`stats["recipes"].status="failed"`。
+- Thermal `chance>1`、Insolator 隐式水见 #12；Ad Astra 比例、AE2 相变见 #13；1.21 NeoForge 结构见 #14。
+- IEp `base_ingredient`、Thermal `tree_extractor` 等物品/方块侧长尾见 #10；MI/GTCEu/TR/EIO 等未安装模组不做半解析。
 
 ## 验证
 
-- 离线：`tests/test_recipes.py`（49 例：抽取/条件/tag 合并与 replace/Forge 与原版 tag/查询/分组/降级/异常隔离）。
-- 真实数据（只读扫描，2026-11-21）：
-  - CTI0.46：26,829 条 / 254 种入库类型 / 406 种原始类型 / 28,144 条 tag 展开 / 3.0 秒。
-  - Farming：28,341 条 / 126 种入库类型 / 193 种原始类型 / 38,030 条 tag 展开 / 3.3 秒。
-- 全量：`/home/guigui/code/AstrBot/.venv/bin/python -m unittest discover -s tests`（195 项通过）。
+- 离线：`tests/test_recipes.py` 85 例；全量 231 项标准库 `unittest` 通过。
+- 真实数据只读扫描 + 临时副本：
+  - CTI0.46：25,541 条逻辑配方；23 份有效 Rotary 声明拆成 46 条逻辑配方，Reaction 25、Washing 7。
+  - Farming：28,343 条；发酵 15 条非空流体输出，3 条空输出不产生流体产物。
+- 审计脚本：`.trellis/tasks/11-25-fluid-recipe-query/research/audit_fluid_coverage.py`，输出见 `cti-fluid-coverage.md` / `farming-fluid-coverage.md`。

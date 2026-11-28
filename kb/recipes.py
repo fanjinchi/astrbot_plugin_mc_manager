@@ -25,6 +25,7 @@ RECIPE_RE = re.compile(r"^data/([^/]+)/recipes?/(.+)\.json$")
 TAG_RE = re.compile(
     r"^data/([^/]+)/tags/(items?|blocks?|fluids?|entity_types?)/(.+)\.json$"
 )
+GAS_TAG_RE = re.compile(r"^data/([^/]+)/tags/mekanism/gas/(.+)\.json$")
 
 # recipes/ 目录里混着的数据表（不是配方）；命中后直接跳过，避免 AI 把营养值表当配方。
 _DATA_TABLE_TYPES = {
@@ -40,6 +41,30 @@ _DATA_TABLE_TYPES = {
     "farmersdelight:food_serving",
     "crockpot:parrot_feeding",
     "createaddition:liquid_burning",
+    "tconstruct:melting_fuel",
+    "tconstruct:material",
+    "tconstruct:material_fluid",
+    "tconstruct:material_melting",
+    "tconstruct:table_filling",
+    "tconstruct:basin_filling",
+    "pneumaticcraft:fuel_quality",
+    "pneumaticcraft:heat_properties",
+    "immersivepetroleum:reservoirs",
+    "immersiveengineering:generator_fuel",
+    "industrialforegoing:laser_drill_ore",
+    "industrialforegoing:laser_drill_fluid",
+    "cyclic:generator_fluid",
+    "createoreexcavation:drilling",
+    "createoreexcavation:extracting",
+    # 比例转化需要独立数量契约，暂不支持时也不能把字符串流体当物品。
+    "ad_astra:fuel_conversion",
+    "ad_astra:oxygen_conversion",
+    "ad_astra:cryo_fuel_conversion",
+}
+
+# 这些类型的根级 fluid 是输出（即使同时有 result 空容器），不能按“有 result 就是输入”处理。
+_FLUID_OUTPUT_TYPES = {
+    "immersiveengineering:fermenter",
 }
 
 # 这些类型的顶层 input 是槽位列表（每个元素都要消耗），不是“任选其一”。
@@ -73,6 +98,8 @@ class RecipeScan:
     def __init__(self):
         self.recipes = {}  # recipe_id -> 记录（含 inputs / outputs）
         self.item_tags = []  # [(tag, item_id)]
+        self.fluid_tags = []  # [(tag, fluid_id)]
+        self.gas_tags = []  # [(tag, gas_id)]
         self.types_raw = set()  # 过滤前见过的全部 recipe type（含数据表/死配方）
         self.multi_leaf = {}  # 条件拆分成 #idx 的 recipe_id -> 叶子数（覆盖时删旧记录用）
         self.warnings = []
@@ -284,32 +311,56 @@ def _leaves(obj, installed_mods, inherited="passed"):
 # ------------------------------------------------------------------ 输入/输出抽取
 
 
-def _ref_of(value):
-    """-> (kind, ref) 或 None；kind ∈ item|tag|fluid。"""
+def _ref_of(value, fluid=False):
+    """-> (kind, ref) 或 None；fluid=True 时按显式流体上下文解释 id/tag/name。"""
     if isinstance(value, str):
         if value.startswith("#"):
-            return ("tag", value[1:])
-        return ("item", value)
+            return ("fluid_tag" if fluid else "tag", value[1:])
+        return ("fluid" if fluid else "item", value)
     if isinstance(value, list):
         # 数组表示“任选其一”，取第一个可解析项作为代表
         for entry in value:
-            ref = _ref_of(entry)
+            ref = _ref_of(entry, fluid=fluid)
             if ref:
                 return ref
         return None
     if not isinstance(value, dict):
         return None
-    for key in ("item", "id"):
-        v = value.get(key)
-        if isinstance(v, str):
-            return ("item", v)
+    resource_type = value.get("type")
+    if resource_type == "FLUID" and isinstance(value.get("id"), str):
+        return ("fluid", value["id"])
+    if resource_type == "ITEM" and isinstance(value.get("id"), str):
+        return ("item", value["id"])
+    if isinstance(value.get("item"), str):
+        return ("item", value["item"])
+    if isinstance(value.get("id"), str):
+        return ("fluid" if fluid else "item", value["id"])
+    fluid_value = value.get("fluid")
+    if isinstance(fluid_value, str):
+        if fluid_value.startswith("#"):
+            return ("fluid_tag", fluid_value[1:])
+        return ("fluid", fluid_value)
+    if isinstance(fluid_value, dict):
+        # {"fluid": {"tag": ...}} / {"fluid": {"id"|"fluid"|"name": ...}}
+        if isinstance(fluid_value.get("tag"), str):
+            return ("fluid_tag", fluid_value["tag"])
+        for key in ("id", "fluid", "name"):
+            v = fluid_value.get(key)
+            if isinstance(v, str):
+                return ("fluid", v)
+    for key in ("fluidTag", "fluid_tag"):
+        if isinstance(value.get(key), str):
+            return ("fluid_tag", value[key])
+    if fluid and isinstance(value.get("name"), str) and "amount" in value:
+        return ("fluid", value["name"])
     if isinstance(value.get("tag"), str):
+        # 带数量的 tag 在显式流体上下文中不能落成物品 tag。
+        if fluid or "amount" in value:
+            return ("fluid_tag", value["tag"])
         return ("tag", value["tag"])
-    if isinstance(value.get("fluid"), str):
-        return ("fluid", value["fluid"])
     if "ingredient" in value:
         # 部分模组把材料再包一层：{"ingredient": {"item": ...}} / {"ingredient": [...]}
-        ref = _ref_of(value["ingredient"])
+        ref = _ref_of(value["ingredient"], fluid=fluid)
         if ref:
             return ref
     if "nbt" in value:
@@ -320,19 +371,101 @@ def _ref_of(value):
             return ("item", m.group(1))
     if isinstance(value.get("children"), list):
         for child in value["children"]:
-            ref = _ref_of(child)
+            ref = _ref_of(child, fluid=fluid)
             if ref:
                 return ref
     return None
 
 
-def _count_of(value):
+def _is_empty_fluid(value):
+    """空 ID 或非正 amount 视为没有流体；缺少 amount 仍是数量未知。"""
+    if not isinstance(value, dict):
+        return False
+    if value.get("fluid") == "minecraft:empty" or value.get("id") == "minecraft:empty":
+        return True
+    amount = value.get("amount")
+    return isinstance(amount, (int, float)) and amount <= 0
+
+
+def _fluid_stack(value):
+    """把显式流体字段归一成对象；兼容 IF 的 SNBT 字符串和普通流体 ID。"""
+    if isinstance(value, str):
+        if "FluidName" not in value:
+            return None if value.startswith("{") else {"fluid": value}
+        match = re.search(r'FluidName\s*:\s*"([^"]+)"', value)
+        if not match:
+            return None
+        raw = value
+        value = {"fluid": match.group(1)}
+        amount = re.search(r"Amount\s*:\s*(\d+)", raw)
+        if amount:
+            value["amount"] = int(amount.group(1))
+    if not isinstance(value, dict) or _is_empty_fluid(value):
+        return None
+    return value
+
+
+def _fluid_value(leaf):
+    """根级 fluid 的取值；字符串包成 {"fluid":...}，数量在 fluid_amount 时补 amount。"""
+    value = leaf.get("fluid")
+    if isinstance(value, str):
+        out = {"fluid": value}
+        amount = leaf.get("fluid_amount", leaf.get("amount"))
+        if isinstance(amount, (int, float)):
+            out["amount"] = amount
+        return out
+    return value
+
+
+def _count_of(value, kind=None):
+    if isinstance(value, list) and kind in ("fluid", "fluid_tag", "gas", "gas_tag", "slurry"):
+        for entry in value:
+            if _ref_of(entry, fluid=True):
+                return _count_of(entry, kind)
+        return 0
     if isinstance(value, dict):
         for key in ("count", "min_count"):
             v = value.get(key)
             if isinstance(v, int):
                 return v
+        if value.get("type") == "ITEM":
+            amount = value.get("amount")
+            if isinstance(amount, (int, float)):
+                return int(amount)
+        if kind in ("fluid", "fluid_tag", "gas", "gas_tag", "slurry"):
+            # amount 可能在顶层，也可能在嵌套的 fluid 字典里；没有 amount 记 0（数量未知）
+            for src in (value, value.get("fluid")):
+                if isinstance(src, dict):
+                    v = src.get("amount")
+                    if isinstance(v, (int, float)):
+                        return int(v)
+            return 0
     return 1
+
+
+def _chemical_input(value, chemical):
+    if not isinstance(value, dict):
+        return []
+    if isinstance(value.get(chemical), str):
+        return [(f"__{chemical}__", value)]
+    if chemical == "gas" and isinstance(value.get("tag"), str):
+        return [("__gas_tag__", value)]
+    return []
+
+
+def _chemical_output(value, chemical):
+    if not isinstance(value, dict) or not isinstance(value.get(chemical), str):
+        return []
+    count = _count_of(value, chemical)
+    return [
+        {
+            "kind": chemical,
+            "ref": value[chemical],
+            "count_min": count,
+            "count_max": count,
+            "chance": 1.0,
+        }
+    ]
 
 
 def _merge_inputs(raw):
@@ -340,19 +473,32 @@ def _merge_inputs(raw):
     merged = {}
     order = []
     for role, value in raw:
-        ref = _ref_of(value)
-        if not ref:
-            continue
-        kind, ref_id = ref
+        if role in ("__gas__", "__gas_tag__", "__slurry__"):
+            if not isinstance(value, dict):
+                continue
+            key_name = "tag" if role == "__gas_tag__" else role.strip("_")
+            if not isinstance(value.get(key_name), str):
+                continue
+            kind = role.strip("_")
+            ref_id = value[key_name]
+            role = "input"
+        else:
+            fluid = role == "__fluid__"
+            ref = _ref_of(value, fluid=fluid)
+            if not ref:
+                continue
+            if fluid:
+                role = "input"
+            kind, ref_id = ref
         key = (role, kind, ref_id)
         if key in merged:
-            merged[key]["count"] += _count_of(value)
+            merged[key]["count"] += _count_of(value, kind)
         else:
             merged[key] = {
                 "role": role,
                 "kind": kind,
                 "ref": ref_id,
-                "count": _count_of(value),
+                "count": _count_of(value, kind),
             }
             order.append(key)
     return [merged[k] for k in order]
@@ -395,9 +541,24 @@ def _extract_inputs(leaf):
             raw.append(("input", entry))
     elif isinstance(leaf.get("ingredient"), (dict, str, list)):
         raw.append(("input", leaf["ingredient"]))
+    for fluid_key in (
+        "inputFluid",
+        "fluidInput",
+        "fluid_input",
+        "inputfluid",
+        "secondary_input",
+    ):
+        value = _fluid_stack(leaf.get(fluid_key))
+        if value is not None:
+            raw.append(("__fluid__", value))
+    if kind == "mekanism:reaction":
+        raw.extend(_chemical_input(leaf.get("gasInput"), "gas"))
+    if kind == "mekanism:washing":
+        raw.extend(_chemical_input(leaf.get("slurryInput"), "slurry"))
     for key_name in (
         "input",
         "inputItem",
+        "item_input",
         "cast",
         "itemInput",
         "base_ingredient",
@@ -414,12 +575,37 @@ def _extract_inputs(leaf):
             for entry in value:
                 raw.append(("input", entry))
             continue
+        if (
+            key_name == "itemInput"
+            and kind == "mekanism:reaction"
+            and isinstance(value, dict)
+            and isinstance(value.get("amount"), int)
+            and "ingredient" in value
+        ):
+            value = dict(value)
+            value["count"] = value["amount"]
         raw.append(("input", value))
+    for key_name in ("input0", "input1", "input2"):
+        value = leaf.get(key_name)
+        ref = _ref_of(value)
+        if ref and ref[0] in ("fluid", "fluid_tag"):
+            raw.append(("input", value))
     if isinstance(leaf.get("inputs"), list):
         for entry in leaf["inputs"]:
-            raw.append(("input", entry))
-    if kind.startswith("tconstruct:") and isinstance(leaf.get("fluid"), (dict, str)):
-        raw.append(("input", leaf["fluid"]))
+            role = "__fluid__" if kind == "tconstruct:alloy" else "input"
+            raw.append((role, entry))
+    if isinstance(leaf.get("mix"), dict):
+        raw.append(("__fluid__", leaf["mix"]))
+    if kind.startswith("tconstruct:") and isinstance(leaf.get("fluid"), (dict, str, list)):
+        raw.append(("__fluid__", leaf["fluid"]))
+    if (
+        not kind.startswith("tconstruct:")
+        and kind not in _FLUID_OUTPUT_TYPES
+        and "fluid" in leaf
+        and any(k in leaf for k in ("result", "results", "output", "outputs"))
+    ):
+        # 根级 fluid + 物品输出键 → 流体输入（IE 装瓶机/搅拌机、酒桶等）
+        raw.append(("__fluid__", _fluid_value(leaf)))
     if isinstance(leaf.get("tool"), list):
         for entry in leaf["tool"]:
             raw.append(("tool", entry))
@@ -442,19 +628,25 @@ def _extract_inputs(leaf):
     return _merge_inputs(raw)
 
 
-def _out_of(value):
+def _out_of(value, fluid=False):
     """-> [(kind, ref, count_min, count_max, chance)]。"""
     if isinstance(value, list):
         out = []
         for entry in value:
-            out.extend(_out_of(entry))
+            out.extend(_out_of(entry, fluid=fluid))
         return out
+    if isinstance(value, str) and "FluidName" in value:
+        value = _fluid_stack(value)
+        if value is None:
+            return []
+        fluid = True
     if isinstance(value, str):
-        return [("item", value, 1, 1, 1.0)]
+        kind = "fluid" if fluid else "item"
+        return [(kind, value, 0 if fluid else 1, 0 if fluid else 1, 1.0)]
     if not isinstance(value, dict):
         return []
     if isinstance(value.get("stack"), dict):
-        out = _out_of(value["stack"])
+        out = _out_of(value["stack"], fluid=fluid)
         for idx, (kind, ref, cmin, cmax, chance) in enumerate(out):
             out[idx] = (
                 kind,
@@ -466,11 +658,11 @@ def _out_of(value):
         return out
     # nbt 兜底交给 _ref_of：它先认 item/id，再退回 nbt 正则。
     # 这里不能先跑 nbt 正则，否则 {"item": 附魔书, "nbt": {"id": 附魔}} 会取成附魔 id。
-    ref = _ref_of(value)
+    ref = _ref_of(value, fluid=fluid)
     if not ref:
         return []
     kind, ref_id = ref
-    count = _count_of(value)
+    count = _count_of(value, kind)
     return [
         (
             kind,
@@ -587,9 +779,12 @@ def _extract_outputs(leaf, kind, inputs):
         "output",
         "outputs",
         "outputItem",
+        "itemOutput",
+        "item_output",
         "byproduct",
         "byproducts",
         "secondary",
+        "secondary_result",
     ):
         if key in leaf:
             out.extend(
@@ -600,8 +795,44 @@ def _extract_outputs(leaf, kind, inputs):
                     "count_max": cmax,
                     "chance": chance,
                 }
-                for k, ref, cmin, cmax, chance in _out_of(leaf[key])
+                for k, ref, cmin, cmax, chance in _out_of(
+                    leaf[key], fluid=kind == "tconstruct:alloy" and key == "result"
+                )
             )
+    for key in ("fluidOutput", "fluid_output", "outputFluid", "resultfluid"):
+        if key in leaf:
+            value = _fluid_stack(leaf[key])
+            if value is None:
+                continue
+            out.extend(
+                {
+                    "kind": k,
+                    "ref": ref,
+                    "count_min": cmin,
+                    "count_max": cmax,
+                    "chance": chance,
+                }
+                for k, ref, cmin, cmax, chance in _out_of(value, fluid=True)
+            )
+    if kind == "mekanism:reaction":
+        out.extend(_chemical_output(leaf.get("gasOutput"), "gas"))
+    if "fluid" in leaf and (
+        kind in _FLUID_OUTPUT_TYPES
+        or not any(k in leaf for k in ("result", "results", "output", "outputs"))
+    ):
+        # 根级 fluid：发酵机等固定输出，或没有物品输出键的纯流体输出
+        out.extend(
+            {
+                "kind": k,
+                "ref": ref,
+                "count_min": cmin,
+                "count_max": cmax,
+                "chance": chance,
+            }
+            for k, ref, cmin, cmax, chance in _out_of(_fluid_value(leaf), fluid=True)
+        )
+    if kind == "mekanism:washing":
+        out.extend(_chemical_output(leaf.get("output"), "slurry"))
     return out
 
 
@@ -632,10 +863,46 @@ def _energy_of(leaf):
 def _is_data_table(kind):
     if kind in _DATA_TABLE_TYPES:
         return True
+    if kind.startswith("thermal:") and kind.endswith(("_fuel", "_catalyst")):
+        return True
     return kind.startswith("aether:") and kind.endswith("_placement_ban")
 
 
 # ------------------------------------------------------------------ 扫描
+
+
+def _rotary_variants(leaf):
+    variants = []
+    for input_key, output_key in (
+        ("fluidInput", "gasOutput"),
+        ("gasInput", "fluidOutput"),
+    ):
+        if input_key == "fluidInput":
+            value = _fluid_stack(leaf.get(input_key))
+            inputs = _merge_inputs([("__fluid__", value)]) if value else []
+        else:
+            inputs = _merge_inputs(_chemical_input(leaf.get(input_key), "gas"))
+        if output_key == "gasOutput":
+            outputs = _chemical_output(leaf.get(output_key), "gas")
+        else:
+            value = _fluid_stack(leaf.get(output_key))
+            outputs = []
+            if value:
+                outputs = [
+                    {
+                        "kind": kind,
+                        "ref": ref,
+                        "count_min": count_min,
+                        "count_max": count_max,
+                        "chance": chance,
+                    }
+                    for kind, ref, count_min, count_max, chance in _out_of(
+                        value, fluid=True
+                    )
+                ]
+        if inputs and outputs:
+            variants.append((inputs, outputs))
+    return variants
 
 
 def _drop_recipe(result, recipe_id):
@@ -670,6 +937,30 @@ def _process_recipe(ns, rel, obj, source, installed, result):
             and type_ns not in installed
         ):
             result.stats["dead"] += 1
+            continue
+        if kind == "mekanism:rotary":
+            variants = _rotary_variants(leaf)
+            for variant_idx, (inputs, outputs) in enumerate(variants):
+                rid = f"{recipe_id}#{idx * 2 + variant_idx + 1}"
+                result.recipes[rid] = {
+                    "recipe_id": rid,
+                    "recipe_type": kind,
+                    "source_jar": source,
+                    "time_ticks": _time_of(leaf),
+                    "xp": _xp_of(leaf),
+                    "energy": _energy_of(leaf),
+                    "conditional": conditional,
+                    "parsed": 1,
+                    "raw_json": None,
+                    "inputs": inputs,
+                    "outputs": outputs,
+                }
+                if conditional == "unknown":
+                    result.stats["conditional_unknown"] += 1
+            if variants:
+                result.multi_leaf[recipe_id] = idx * 2 + len(variants)
+            else:
+                result.stats["data_table"] += 1
             continue
         inputs = _extract_inputs(leaf)
         outputs = _extract_outputs(leaf, kind, inputs)
@@ -767,7 +1058,9 @@ def scan(server_dir: str) -> RecipeScan:
     sink = _Sink()
     installed = _collect_installed_mods(server_dir, sink)
     result = RecipeScan()
-    tag_raw = {}
+    item_tag_raw = {}
+    fluid_tag_raw = {}
+    gas_tag_raw = {}
     for source, names, read in _iter_sources(server_dir, sink):
         for name in names:
             match = RECIPE_RE.match(name)
@@ -793,14 +1086,29 @@ def scan(server_dir: str) -> RecipeScan:
                         result.warnings.append("配方解析失败 %s: %s" % (name, exc))
                 continue
             tag_match = TAG_RE.match(name)
-            if tag_match and tag_match.group(2) in ("items", "item"):
+            if tag_match and tag_match.group(2) in ("items", "item", "fluids", "fluid"):
                 try:
                     raw = read(name)
                 except Exception:
                     continue
                 obj = _loads(raw)
                 if obj is not None:
-                    _collect_tag(tag_match.group(1), tag_match.group(3), obj, tag_raw)
+                    target = (
+                        item_tag_raw
+                        if tag_match.group(2) in ("items", "item")
+                        else fluid_tag_raw
+                    )
+                    _collect_tag(tag_match.group(1), tag_match.group(3), obj, target)
+                continue
+            gas_match = GAS_TAG_RE.match(name)
+            if gas_match:
+                try:
+                    raw = read(name)
+                except Exception:
+                    continue
+                obj = _loads(raw)
+                if obj is not None:
+                    _collect_tag(gas_match.group(1), gas_match.group(2), obj, gas_tag_raw)
     result.warnings.extend(sink.warnings)
     if result.stats.get("json_fail"):
         result.warnings.append("%d 个配方 JSON 解析失败" % result.stats["json_fail"])
@@ -808,9 +1116,15 @@ def scan(server_dir: str) -> RecipeScan:
         result.warnings.append("%d 个配方文件读取失败" % result.stats["read_fail"])
     if result.stats.get("parse_fail"):
         result.warnings.append("%d 条配方抽取失败" % result.stats["parse_fail"])
-    result.item_tags = _expand_tags(tag_raw, result.warnings)
-    result.stats["tags"] = len(tag_raw)
+    result.item_tags = _expand_tags(item_tag_raw, result.warnings)
+    result.fluid_tags = _expand_tags(fluid_tag_raw, result.warnings)
+    result.gas_tags = _expand_tags(gas_tag_raw, result.warnings)
+    result.stats["tags"] = len(item_tag_raw)
     result.stats["tag_pairs"] = len(result.item_tags)
+    result.stats["fluid_tags"] = len(fluid_tag_raw)
+    result.stats["fluid_tag_pairs"] = len(result.fluid_tags)
+    result.stats["gas_tags"] = len(gas_tag_raw)
+    result.stats["gas_tag_pairs"] = len(result.gas_tags)
     result.stats["count"] = len(result.recipes)
     result.stats["types"] = len({r["recipe_type"] for r in result.recipes.values()})
     result.stats["types_raw"] = len(result.types_raw)
@@ -829,7 +1143,13 @@ def rebuild(server_dir: str, db_path: str, log=None) -> dict:
     log = log or (lambda msg: None)
     started = time.perf_counter()
     result = scan(server_dir)
-    store.write_recipes(db_path, list(result.recipes.values()), result.item_tags)
+    store.write_recipes(
+        db_path,
+        list(result.recipes.values()),
+        result.item_tags,
+        result.fluid_tags,
+        result.gas_tags,
+    )
     stats = dict(result.stats)
     stats.update(
         {

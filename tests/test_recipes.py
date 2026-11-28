@@ -215,6 +215,15 @@ def _make_server(root):
                 "fluid": {"amount": 500, "tag": "testmod:molten"},
                 "result": "testmod:gear",
             },
+            "data/testmod/recipes/list_fluid.json": {
+                "type": "tconstruct:casting_table",
+                "cast": {"item": "minecraft:iron_ingot"},
+                "fluid": [
+                    {"tag": "testmod:molten", "amount": 250},
+                    {"fluid": "testmod:water", "amount": 250},
+                ],
+                "result": "testmod:gear",
+            },
             "data/testmod/recipes/nested_ingredient.json": {
                 "type": "ad_astra:nasa_workbench",
                 "ingredients": [
@@ -278,6 +287,236 @@ def _make_server(root):
                     },
                 ],
             },
+            "data/testmod/recipes/root_fluid_out.json": {
+                "type": "testmod:press",
+                "ingredients": [{"item": "minecraft:iron_ingot"}],
+                "fluid": "testmod:juice",
+                "fluid_amount": 250,
+            },
+            "data/testmod/recipes/unknown_fluid.json": {
+                "type": "testmod:press",
+                "ingredients": [{"item": "minecraft:iron_ingot"}],
+                "fluid": "testmod:juice",
+            },
+            "data/testmod/recipes/root_fluid_in.json": {
+                "type": "testmod:fill",
+                "fluid": {"tag": "testmod:fluids", "amount": 500},
+                "result": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/empty_fluid.json": {
+                "type": "testmod:ferment",
+                "inputFluid": {"amount": 0, "fluid": "minecraft:empty"},
+                "result": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/fermenter.json": {
+                "type": "immersiveengineering:fermenter",
+                "fluid": {"fluid": "testmod:ethanol", "amount": 80},
+                "input": {"item": "minecraft:iron_ingot"},
+                "result": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/fluid_out.json": {
+                "type": "testmod:melter",
+                "ingredients": [{"item": "minecraft:iron_ingot"}],
+                "result": {"fluid": "testmod:molten_iron", "amount": 1000},
+            },
+            "data/testmod/recipes/fluid_tag_in.json": {
+                "type": "testmod:infuser",
+                "ingredients": [{"item": "minecraft:iron_ingot"}],
+                "input": {"fluid": {"tag": "testmod:fluids", "amount": 500}},
+                "result": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/fluid_amount_tag.json": {
+                "type": "testmod:fluid_machine",
+                "input": {"amount": 125, "tag": "testmod:fluids"},
+                "result": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/fluid_named.json": {
+                "type": "testmod:fluid_machine",
+                "input": {"fluid": {"name": "testmod:molten_gold", "amount": 100}},
+                "result": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/input_fluid_snbt.json": {
+                "type": "testmod:fluid_machine",
+                "inputFluid": '{Amount:250,FluidName:"testmod:latex"}',
+                "result": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/explicit_fluid_io.json": {
+                "type": "testmod:fluid_machine",
+                "fluidInput": {"fluid": "testmod:water", "amount": 250},
+                "fluidOutput": {"fluid": "testmod:steam", "amount": 100},
+            },
+            "data/testmod/recipes/create_filling.json": {
+                "type": "create:filling",
+                "ingredients": [
+                    {"item": "minecraft:iron_ingot"},
+                    {"fluidTag": "testmod:fluids", "amount": 250},
+                ],
+                "results": [{"item": "testmod:gear"}],
+            },
+            "data/testmod/recipes/thermal_fluid_tag.json": {
+                "type": "thermal:bottler",
+                "ingredients": [
+                    {"item": "minecraft:iron_ingot"},
+                    {"fluid_tag": "testmod:fluids", "amount": 200},
+                ],
+                "result": [{"item": "testmod:gear"}],
+            },
+            "data/testmod/recipes/ie_refinery.json": {
+                "type": "immersiveengineering:refinery",
+                "input0": {"tag": "testmod:fluids", "amount": 8},
+                "input1": {"fluid": "testmod:water", "amount": 8},
+                "result": {"fluid": "testmod:biodiesel", "amount": 16},
+            },
+            "data/testmod/recipes/pnc_thermo.json": {
+                "type": "pneumaticcraft:thermo_plant",
+                "fluid_input": {"fluid": "testmod:water", "amount": 100},
+                "item_input": {"item": "minecraft:coal"},
+                "fluid_output": {"fluid": "testmod:plastic", "amount": 1000},
+                "temperature": {"min_temp": 373},
+            },
+            "data/testmod/recipes/amadron_buy.json": {
+                "type": "pneumaticcraft:amadron",
+                "input": {"type": "FLUID", "id": "testmod:water", "amount": 5000},
+                "output": {"type": "ITEM", "id": "minecraft:emerald", "amount": 2},
+            },
+            "data/testmod/recipes/amadron_sell.json": {
+                "type": "pneumaticcraft:amadron",
+                "input": {"type": "ITEM", "id": "minecraft:emerald", "amount": 5},
+                "output": {"type": "FLUID", "id": "testmod:lubricant", "amount": 1000},
+            },
+            "data/testmod/recipes/iep_coker.json": {
+                "type": "immersivepetroleum:coker",
+                "input": {"item": "minecraft:iron_ingot"},
+                "inputfluid": {"tag": "testmod:fluids", "amount": 125},
+                "result": {"item": "testmod:gear"},
+                "resultfluid": {"fluid": "testmod:diesel", "amount": 27},
+                "secondary_result": {"item": "testmod:thing", "chance": "0.05"},
+            },
+            "data/testmod/recipes/iep_hydrotreater.json": {
+                "type": "immersivepetroleum:hydrotreater",
+                "input": {"tag": "testmod:naphtha", "amount": 100},
+                "secondary_input": {"tag": "testmod:fluids", "amount": 5},
+                "result": {"fluid": "testmod:plastic", "amount": 1000},
+                "secondary_result": {"item": "testmod:thing", "chance": "0.05"},
+            },
+            "data/testmod/recipes/tconstruct_name.json": {
+                "type": "tconstruct:alloy",
+                "inputs": [
+                    {"name": "testmod:molten_gold", "amount": 90},
+                    {"name": "testmod:molten_iron", "amount": 90},
+                ],
+                "result": {"name": "testmod:molten_brass", "amount": 180},
+            },
+            "data/testmod/recipes/cyclic_mix.json": {
+                "type": "cyclic:solidifier",
+                "ingredients": [{"item": "minecraft:iron_ingot"}],
+                "mix": {"tag": "testmod:molten", "count": 1000},
+                "result": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/cyclic_priority.json": {
+                "type": "cyclic:melter",
+                "ingredients": [{"item": "minecraft:iron_ingot"}],
+                "result": {
+                    "fluid": "testmod:water",
+                    "fluidTag": "testmod:fluids",
+                    "count": 1000,
+                },
+            },
+            "data/testmod/recipes/if_fluid_extractor.json": {
+                "type": "industrialforegoing:fluid_extractor",
+                "input": {"item": "minecraft:acacia_log"},
+                "output": '{Amount:4,FluidName:"testmod:latex"}',
+                "result": "minecraft:stripped_acacia_log",
+            },
+            "data/testmod/recipes/dissolution_fluid.json": {
+                "type": "industrialforegoing:dissolution_chamber",
+                "input": [{"item": "minecraft:iron_ingot"}],
+                "inputFluid": '{Amount:300,FluidName:"testmod:water"}',
+                "output": {"item": "testmod:gear"},
+                "outputFluid": '{Amount:150,FluidName:"testmod:steam"}',
+            },
+            "data/testmod/recipes/fermentation_fluid.json": {
+                "type": "youkaisfeasts:simple_fermentation",
+                "ingredients": [{"item": "minecraft:iron_ingot"}],
+                "inputFluid": {"amount": 0, "fluid": "minecraft:empty"},
+                "outputFluid": {"amount": 500, "fluid": "testmod:tea"},
+                "results": [{"item": "testmod:gear"}],
+            },
+            "data/testmod/recipes/ad_astra_ratio.json": {
+                "type": "ad_astra:oxygen_conversion",
+                "input": "#testmod:oxygen",
+                "output": "testmod:oxygen",
+                "conversion_ratio": 0.05,
+            },
+            "data/testmod/recipes/material_table.json": {
+                "type": "tconstruct:material",
+                "ingredient": {"item": "minecraft:iron_ingot"},
+                "material": "testmod:iron",
+                "value": 1,
+            },
+            "data/testmod/recipes/coe_extracting.json": {
+                "type": "createoreexcavation:extracting",
+                "output": {"fluid": "testmod:water", "amount": 500},
+                "weight": 10,
+            },
+            "data/testmod/recipes/thermal_fuel.json": {
+                "type": "thermal:compression_fuel",
+                "ingredient": {"fluid_tag": "testmod:fluids", "amount": 1000},
+                "energy": 10000,
+            },
+            "data/testmod/recipes/mek_reaction.json": {
+                "type": "mekanism:reaction",
+                "fluidInput": {"tag": "testmod:fluids", "amount": 25},
+                "gasInput": {"gas": "testmod:oxygen", "amount": 25},
+                "itemInput": {
+                    "amount": 8,
+                    "ingredient": {"tag": "testmod:ingots"},
+                },
+                "gasOutput": {"gas": "testmod:hydrogen", "amount": 25},
+                "itemOutput": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/mek_sawing_amount.json": {
+                "type": "mekanism:sawing",
+                "itemInput": {
+                    "amount": 9,
+                    "ingredient": {"item": "minecraft:iron_ingot"},
+                },
+                "output": {"item": "testmod:gear"},
+            },
+            "data/testmod/recipes/mek_washing.json": {
+                "type": "mekanism:washing",
+                "fluidInput": {"tag": "testmod:fluids", "amount": 5},
+                "slurryInput": {"slurry": "testmod:dirty_copper", "amount": 1},
+                "output": {"slurry": "testmod:clean_copper", "amount": 1},
+            },
+            "data/testmod/recipes/rotary.json": {
+                "type": "mekanism:rotary",
+                "fluidInput": {"tag": "testmod:fluids", "amount": 1},
+                "fluidOutput": {"fluid": "testmod:water", "amount": 1},
+                "gasInput": {"gas": "testmod:steam_gas", "amount": 1},
+                "gasOutput": {"gas": "testmod:steam_gas", "amount": 1},
+            },
+            "data/testmod/recipes/rotary_gas_tag.json": {
+                "type": "mekanism:rotary",
+                "fluidInput": {"tag": "testmod:fluids", "amount": 1},
+                "fluidOutput": {"fluid": "mekanismgenerators:deuterium", "amount": 1},
+                "gasInput": {"tag": "mekanism:deuterium", "amount": 1},
+                "gasOutput": {"gas": "mekanismgenerators:deuterium", "amount": 1},
+            },
+            "data/testmod/recipes/rotary_disabled.json": {
+                "type": "mekanism:rotary",
+                "fluidInput": {"fluid": "testmod:water", "amount": 1},
+                "fluidOutput": {"fluid": "testmod:steam", "amount": 1},
+                "gasInput": {"gas": "testmod:steam_gas", "amount": 1},
+                "gasOutput": {"gas": "testmod:steam_gas", "amount": 1},
+            },
+            "data/testmod/recipes/rotary_empty.json": {
+                "type": "mekanism:rotary",
+                "fluidInput": {"fluid": "testmod:water", "amount": 1},
+                "fluidOutput": {"fluid": "testmod:steam", "amount": 1},
+                "gasInput": {"gas": "testmod:steam_gas", "amount": 1},
+                "gasOutput": {"gas": "testmod:steam_gas", "amount": 1},
+            },
             "data/testmod/recipes/dissolution.json": {
                 "type": "industrialforegoing:dissolution_chamber",
                 "input": [
@@ -328,6 +567,21 @@ def _make_server(root):
             "data/testmod/tags/items/replace_tag.json": {
                 "values": ["testmod:test_ingot"],
             },
+            "data/testmod/tags/items/fluids.json": {
+                "values": ["testmod:gear"],
+            },
+            "data/testmod/tags/fluids/fluids.json": {
+                "values": ["testmod:water"],
+            },
+            "data/testmod/tags/fluids/molten.json": {
+                "values": ["testmod:molten_gold"],
+            },
+            "data/mekanism/tags/mekanism/gas/deuterium.json": {
+                "values": ["mekanismgenerators:deuterium"],
+            },
+            "data/mekanism/tags/mekanism/infuse_type/deuterium.json": {
+                "values": ["testmod:not_a_gas"],
+            },
             "data/ghostmod/recipes/dead.json": {
                 "type": "ghostmod:crafting",
                 "ingredients": [{"item": "minecraft:iron_ingot"}],
@@ -349,6 +603,13 @@ def _make_server(root):
         "youkaisfeasts",
         "createaddition",
         "touhou_little_maid",
+        "immersiveengineering",
+        "immersivepetroleum",
+        "pneumaticcraft",
+        "thermal",
+        "cyclic",
+        "createoreexcavation",
+        "mekanism",
     ):
         _jar(
             os.path.join(mods, mod_id + ".jar"),
@@ -453,6 +714,15 @@ def _make_server(root):
             "ingredients": [{"item": "minecraft:iron_ingot"}],
             "result": {"item": "testmod:gear"},
         },
+        "rotary_disabled.json": {
+            "type": "mekanism:rotary",
+            "conditions": [{"type": "forge:false"}],
+            "fluidInput": {"fluid": "testmod:water", "amount": 1},
+            "fluidOutput": {"fluid": "testmod:steam", "amount": 1},
+            "gasInput": {"gas": "testmod:steam_gas", "amount": 1},
+            "gasOutput": {"gas": "testmod:steam_gas", "amount": 1},
+        },
+        "rotary_empty.json": {},
     }
     for name, payload in overrides.items():
         with open(os.path.join(kubejs_mod, name), "w", encoding="utf-8") as fh:
@@ -490,6 +760,13 @@ def _make_items_db(db_path):
         _row("othermod:other", "其他物", "Other"),
         _row("pack:thing", "数据包物", "Pack Thing"),
         _row("kubejs:thing", "脚本物", "KubeJS Thing"),
+        _row("testmod:water", "测试水", "Test Water", kind="fluid"),
+        _row("testmod:steam", "测试蒸汽", "Test Steam", kind="fluid"),
+        _row("testmod:plastic", "测试塑料", "Test Plastic", kind="fluid"),
+        _row("testmod:lubricant", "测试润滑油", "Test Lubricant", kind="fluid"),
+        _row("testmod:molten_brass", "测试熔融黄铜", "Test Molten Brass", kind="fluid"),
+        _row("testmod:diesel", "测试柴油", "Test Diesel", kind="fluid"),
+        _row("testmod:tea", "测试茶", "Test Tea", kind="fluid"),
     ]
     store.write(
         db_path,
@@ -512,7 +789,11 @@ class RecipeScanTest(unittest.TestCase):
         _make_items_db(self.db)
         self.scan = recipes.scan(self.server)
         store.write_recipes(
-            self.db, list(self.scan.recipes.values()), self.scan.item_tags
+            self.db,
+            list(self.scan.recipes.values()),
+            self.scan.item_tags,
+            self.scan.fluid_tags,
+            self.scan.gas_tags,
         )
 
     def tearDown(self):
@@ -572,7 +853,11 @@ class RecipeScanTest(unittest.TestCase):
 
     def test_write_recipes_idempotent(self):
         store.write_recipes(
-            self.db, list(self.scan.recipes.values()), self.scan.item_tags
+            self.db,
+            list(self.scan.recipes.values()),
+            self.scan.item_tags,
+            self.scan.fluid_tags,
+            self.scan.gas_tags,
         )
         with store._connect(self.db) as conn:
             count = conn.execute("SELECT COUNT(*) FROM recipe").fetchone()[0]
@@ -654,6 +939,13 @@ class RecipeScanTest(unittest.TestCase):
         self.assertIn("minecraft:iron_ingot", refs)
         self.assertIn("testmod:molten", refs)
 
+    def test_tconstruct_root_fluid_list_takes_first(self):
+        rec = self.scan.recipes["testmod:list_fluid"]
+        self.assertIn(
+            ("fluid_tag", "testmod:molten", 250),
+            {(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]},
+        )
+
     def test_nested_ingredient_in_ingredients(self):
         rec = self.scan.recipes["testmod:nested_ingredient"]
         self.assertEqual(
@@ -703,6 +995,236 @@ class RecipeScanTest(unittest.TestCase):
     def test_zero_byte_override_removes_old(self):
         self.assertNotIn("testmod:zeroed", self.scan.recipes)
 
+    def test_fluid_output_amount(self):
+        rec = self.scan.recipes["testmod:fluid_out"]
+        out = rec["outputs"][0]
+        self.assertEqual(
+            (out["kind"], out["ref"], out["count_min"]),
+            ("fluid", "testmod:molten_iron", 1000),
+        )
+
+    def test_fluid_tag_input(self):
+        rec = self.scan.recipes["testmod:fluid_tag_in"]
+        tags = [i for i in rec["inputs"] if i["kind"] == "fluid_tag"]
+        self.assertEqual([(i["ref"], i["count"]) for i in tags], [("testmod:fluids", 500)])
+
+    def test_fluid_amount_tag_input(self):
+        rec = self.scan.recipes["testmod:fluid_amount_tag"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]],
+            [("fluid_tag", "testmod:fluids", 125)],
+        )
+
+    def test_fluid_named_input(self):
+        rec = self.scan.recipes["testmod:fluid_named"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]],
+            [("fluid", "testmod:molten_gold", 100)],
+        )
+
+    def test_input_fluid_snbt(self):
+        rec = self.scan.recipes["testmod:input_fluid_snbt"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]],
+            [("fluid", "testmod:latex", 250)],
+        )
+
+    def test_root_fluid_output(self):
+        rec = self.scan.recipes["testmod:root_fluid_out"]
+        out = [o for o in rec["outputs"] if o["kind"] == "fluid"]
+        self.assertEqual(
+            [(o["ref"], o["count_min"]) for o in out], [("testmod:juice", 250)]
+        )
+
+    def test_root_fluid_input(self):
+        rec = self.scan.recipes["testmod:root_fluid_in"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]],
+            [("fluid_tag", "testmod:fluids", 500)],
+        )
+
+    def test_unknown_fluid_amount_is_zero(self):
+        rec = self.scan.recipes["testmod:unknown_fluid"]
+        out = [o for o in rec["outputs"] if o["kind"] == "fluid"]
+        self.assertEqual(
+            [(o["ref"], o["count_min"]) for o in out], [("testmod:juice", 0)]
+        )
+
+    def test_empty_fluid_skipped(self):
+        rec = self.scan.recipes["testmod:empty_fluid"]
+        self.assertEqual(rec["inputs"], [])
+
+    def test_fermenter_fluid_is_output(self):
+        rec = self.scan.recipes["testmod:fermenter"]
+        self.assertEqual([i["ref"] for i in rec["inputs"]], ["minecraft:iron_ingot"])
+        outs = {(o["kind"], o["ref"], o["count_min"]) for o in rec["outputs"]}
+        self.assertIn(("fluid", "testmod:ethanol", 80), outs)
+        self.assertIn(("item", "testmod:gear", 1), outs)
+
+    def test_explicit_fluid_input_output(self):
+        rec = self.scan.recipes["testmod:explicit_fluid_io"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]],
+            [("fluid", "testmod:water", 250)],
+        )
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in rec["outputs"]],
+            [("fluid", "testmod:steam", 100)],
+        )
+
+    def test_common_fluid_stack_shapes(self):
+        create = self.scan.recipes["testmod:create_filling"]
+        self.assertIn(
+            ("fluid_tag", "testmod:fluids", 250),
+            {(i["kind"], i["ref"], i["count"]) for i in create["inputs"]},
+        )
+        thermal = self.scan.recipes["testmod:thermal_fluid_tag"]
+        self.assertIn(
+            ("fluid_tag", "testmod:fluids", 200),
+            {(i["kind"], i["ref"], i["count"]) for i in thermal["inputs"]},
+        )
+        alloy = self.scan.recipes["testmod:tconstruct_name"]
+        self.assertIn(
+            ("fluid", "testmod:molten_gold", 90),
+            {(i["kind"], i["ref"], i["count"]) for i in alloy["inputs"]},
+        )
+        self.assertEqual(alloy["outputs"][0]["ref"], "testmod:molten_brass")
+        cyclic = self.scan.recipes["testmod:cyclic_mix"]
+        self.assertIn(
+            ("fluid_tag", "testmod:molten", 1000),
+            {(i["kind"], i["ref"], i["count"]) for i in cyclic["inputs"]},
+        )
+
+    def test_explicit_fluid_id_wins_over_fluid_tag(self):
+        rec = self.scan.recipes["testmod:cyclic_priority"]
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in rec["outputs"]],
+            [("fluid", "testmod:water", 1000)],
+        )
+
+    def test_numbered_fluid_inputs(self):
+        rec = self.scan.recipes["testmod:ie_refinery"]
+        refs = {(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]}
+        self.assertIn(("fluid_tag", "testmod:fluids", 8), refs)
+        self.assertIn(("fluid", "testmod:water", 8), refs)
+
+    def test_pnc_and_amadron_stacks(self):
+        thermo = self.scan.recipes["testmod:pnc_thermo"]
+        self.assertIn(
+            ("item", "minecraft:coal", 1),
+            {(i["kind"], i["ref"], i["count"]) for i in thermo["inputs"]},
+        )
+        self.assertEqual(thermo["outputs"][0]["count_min"], 1000)
+        sell = self.scan.recipes["testmod:amadron_sell"]
+        self.assertEqual(sell["inputs"][0]["count"], 5)
+        self.assertEqual(
+            (sell["outputs"][0]["kind"], sell["outputs"][0]["count_min"]),
+            ("fluid", 1000),
+        )
+        buy = self.scan.recipes["testmod:amadron_buy"]
+        self.assertEqual(buy["inputs"][0]["kind"], "fluid")
+        self.assertEqual(buy["inputs"][0]["count"], 5000)
+        self.assertEqual(buy["outputs"][0]["count_min"], 2)
+
+    def test_iep_fluid_fields_and_secondary_result(self):
+        rec = self.scan.recipes["testmod:iep_coker"]
+        self.assertIn(
+            ("fluid_tag", "testmod:fluids", 125),
+            {(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]},
+        )
+        outputs = {(o["kind"], o["ref"]): o for o in rec["outputs"]}
+        self.assertEqual(outputs[("fluid", "testmod:diesel")]["count_min"], 27)
+        self.assertAlmostEqual(outputs[("item", "testmod:thing")]["chance"], 0.05)
+        hydrotreater = self.scan.recipes["testmod:iep_hydrotreater"]
+        self.assertIn(
+            ("fluid_tag", "testmod:fluids", 5),
+            {(i["kind"], i["ref"], i["count"]) for i in hydrotreater["inputs"]},
+        )
+
+    def test_snbt_and_dict_fluid_outputs(self):
+        dissolution = self.scan.recipes["testmod:dissolution_fluid"]
+        self.assertIn(
+            ("fluid", "testmod:steam", 150),
+            {(o["kind"], o["ref"], o["count_min"]) for o in dissolution["outputs"]},
+        )
+        fermentation = self.scan.recipes["testmod:fermentation_fluid"]
+        self.assertIn(
+            ("fluid", "testmod:tea", 500),
+            {(o["kind"], o["ref"], o["count_min"]) for o in fermentation["outputs"]},
+        )
+        self.assertNotIn("minecraft:empty", {i["ref"] for i in fermentation["inputs"]})
+        extractor = self.scan.recipes["testmod:if_fluid_extractor"]
+        self.assertIn(
+            ("fluid", "testmod:latex", 4),
+            {(o["kind"], o["ref"], o["count_min"]) for o in extractor["outputs"]},
+        )
+
+    def test_non_recipe_tables_and_ratio_are_skipped(self):
+        self.assertNotIn("testmod:material_table", self.scan.recipes)
+        self.assertNotIn("testmod:coe_extracting", self.scan.recipes)
+        self.assertNotIn("testmod:thermal_fuel", self.scan.recipes)
+        self.assertNotIn("testmod:ad_astra_ratio", self.scan.recipes)
+
+    def test_fluid_and_gas_tags_are_independent(self):
+        self.assertIn(("testmod:fluids", "testmod:water"), self.scan.fluid_tags)
+        self.assertNotIn(("testmod:fluids", "testmod:gear"), self.scan.fluid_tags)
+        self.assertIn(("testmod:fluids", "testmod:gear"), self.scan.item_tags)
+        self.assertIn(
+            ("mekanism:deuterium", "mekanismgenerators:deuterium"),
+            self.scan.gas_tags,
+        )
+        self.assertNotIn(
+            ("mekanism:deuterium", "testmod:not_a_gas"), self.scan.gas_tags
+        )
+
+    def test_mekanism_reaction_slots_and_narrow_amount(self):
+        rec = self.scan.recipes["testmod:mek_reaction"]
+        inputs = {(i["kind"], i["ref"]): i["count"] for i in rec["inputs"]}
+        self.assertEqual(inputs[("tag", "testmod:ingots")], 8)
+        self.assertEqual(inputs[("fluid_tag", "testmod:fluids")], 25)
+        self.assertEqual(inputs[("gas", "testmod:oxygen")], 25)
+        outputs = {(o["kind"], o["ref"]) for o in rec["outputs"]}
+        self.assertIn(("gas", "testmod:hydrogen"), outputs)
+        self.assertIn(("item", "testmod:gear"), outputs)
+        sawing = self.scan.recipes["testmod:mek_sawing_amount"]
+        self.assertEqual(sawing["inputs"][0]["count"], 1)
+
+    def test_mekanism_washing_slurry(self):
+        rec = self.scan.recipes["testmod:mek_washing"]
+        inputs = {(i["kind"], i["ref"]): i["count"] for i in rec["inputs"]}
+        self.assertEqual(inputs[("fluid_tag", "testmod:fluids")], 5)
+        self.assertEqual(inputs[("slurry", "testmod:dirty_copper")], 1)
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in rec["outputs"]],
+            [("slurry", "testmod:clean_copper", 1)],
+        )
+
+    def test_rotary_splits_directions(self):
+        forward = self.scan.recipes["testmod:rotary#1"]
+        self.assertEqual(forward["inputs"][0]["kind"], "fluid_tag")
+        self.assertEqual(
+            [(o["kind"], o["ref"]) for o in forward["outputs"]],
+            [("gas", "testmod:steam_gas")],
+        )
+        reverse = self.scan.recipes["testmod:rotary#2"]
+        self.assertEqual(reverse["inputs"][0]["kind"], "gas")
+        self.assertEqual(
+            [(o["kind"], o["ref"]) for o in reverse["outputs"]],
+            [("fluid", "testmod:water")],
+        )
+        self.assertEqual(self.scan.multi_leaf["testmod:rotary"], 2)
+
+    def test_rotary_gas_tag_and_override_cleanup(self):
+        reverse = self.scan.recipes["testmod:rotary_gas_tag#2"]
+        self.assertEqual(reverse["inputs"][0]["kind"], "gas_tag")
+        self.assertEqual(reverse["inputs"][0]["ref"], "mekanism:deuterium")
+        self.assertEqual(
+            reverse["outputs"][0]["ref"], "mekanismgenerators:deuterium"
+        )
+        for recipe_id in ("testmod:rotary_disabled", "testmod:rotary_empty"):
+            self.assertNotIn(recipe_id + "#1", self.scan.recipes)
+            self.assertNotIn(recipe_id + "#2", self.scan.recipes)
+
     def test_kubejs_disabled_override_removes_old(self):
         self.assertNotIn("testmod:overridden", self.scan.recipes)
 
@@ -724,7 +1246,13 @@ class RecipeQueryTest(unittest.TestCase):
         self.db = os.path.join(self.root, "items.db")
         _make_items_db(self.db)
         scan = recipes.scan(self.server)
-        store.write_recipes(self.db, list(scan.recipes.values()), scan.item_tags)
+        store.write_recipes(
+            self.db,
+            list(scan.recipes.values()),
+            scan.item_tags,
+            scan.fluid_tags,
+            scan.gas_tags,
+        )
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -748,6 +1276,108 @@ class RecipeQueryTest(unittest.TestCase):
     def test_uses_unparsed_note(self):
         text = recipe_query.search(self.db, "testmod:thing", "uses")
         self.assertIn("暂未解析", text)
+
+    def _recipe_line(self, recipe_id):
+        rows = recipe_query._uses(self.db, "minecraft:iron_ingot")
+        row = [r for r in rows if r["recipe_id"] == recipe_id][0]
+        detail = recipe_query._details(self.db, [row["id"]])[row["id"]]
+        names = recipe_query._names(
+            self.db,
+            [i["ref"] for i in detail["inputs"]]
+            + [o["ref"] for o in detail["outputs"]],
+        )
+        return recipe_query._format_recipe(self.db, row, detail, names, {})
+
+    def test_fluid_display_mb(self):
+        line = self._recipe_line("testmod:fluid_out")
+        self.assertIn("1000 mB", line)
+        self.assertIn("（流体）", line)
+
+    def test_fluid_tag_display(self):
+        line = self._recipe_line("testmod:list_cast")
+        self.assertIn("（流体标签）", line)
+        self.assertIn("500 mB", line)
+
+    def test_fluid_unknown_display(self):
+        line = self._recipe_line("testmod:unknown_fluid")
+        self.assertIn("数量未知", line)
+
+    def test_fluid_howto_and_uses(self):
+        howto = recipe_query.search(self.db, "testmod:steam", "howto", limit=20)
+        self.assertIn("测试蒸汽（流体） 100 mB", howto)
+        self.assertIn("测试蒸汽（流体） 150 mB", howto)
+        uses = recipe_query.search(self.db, "测试水", "uses", limit=20)
+        self.assertIn("250 mB", uses)
+        self.assertIn("#testmod:fluids（流体标签） 200 mB", uses)
+        self.assertIn("测试水（流体） 8 mB", uses)
+
+    def test_generic_snbt_fluid_output_query(self):
+        text = recipe_query.search(self.db, "testmod:latex", "howto")
+        self.assertIn("testmod:latex（流体） 4 mB", text)
+        self.assertNotIn("{Amount:4", text)
+
+    def test_pnc_and_amadron_query_text(self):
+        thermo = recipe_query.search(self.db, "测试塑料", "howto")
+        self.assertIn("minecraft:coal ×1", thermo)
+        self.assertIn("1000 mB", thermo)
+        self.assertIn("压力/温度", thermo)
+        lubricant = recipe_query.search(self.db, "testmod:lubricant", "howto")
+        self.assertIn("minecraft:emerald ×5", lubricant)
+        self.assertIn("1000 mB", lubricant)
+
+    def test_iep_secondary_chance_query_text(self):
+        text = recipe_query.search(self.db, "testmod:diesel", "howto")
+        self.assertIn("27 mB", text)
+        self.assertIn("（5%）", text)
+
+    def test_mekanism_reaction_query(self):
+        text = recipe_query.search(self.db, "testmod:gear", "howto", limit=20)
+        self.assertIn("testmod:oxygen（气体） 25 mB", text)
+        self.assertIn("testmod:hydrogen（气体） 25 mB", text)
+        self.assertIn("#testmod:ingots", text)
+        self.assertIn("×8", text)
+
+    def test_mekanism_washing_query(self):
+        text = recipe_query.search(self.db, "testmod:clean_copper", "howto")
+        self.assertIn("testmod:dirty_copper（泥浆） 1 mB", text)
+        self.assertIn("#testmod:fluids（流体标签） 5 mB", text)
+        self.assertIn("testmod:clean_copper（泥浆） 1 mB", text)
+
+    def test_rotary_query_directions(self):
+        howto = recipe_query.search(self.db, "testmod:water", "howto")
+        self.assertIn("testmod:steam_gas（气体） 1 mB", howto)
+        self.assertNotIn("流体标签", howto)
+        uses = recipe_query.search(self.db, "testmod:steam_gas", "uses")
+        self.assertIn("测试水（流体） 1 mB", uses)
+        self.assertNotIn("流体标签", uses)
+        tagged = recipe_query.search(
+            self.db, "mekanismgenerators:deuterium", "uses"
+        )
+        self.assertIn("#mekanism:deuterium（气体标签） 1 mB", tagged)
+        self.assertIn("mekanismgenerators:deuterium（流体） 1 mB", tagged)
+
+    def test_item_and_fluid_tags_do_not_cross_match(self):
+        rows = recipe_query._uses(self.db, "testmod:gear")
+        self.assertNotIn(
+            "testmod:root_fluid_in", {row["recipe_id"] for row in rows}
+        )
+
+    def test_old_schema_requires_rebuild(self):
+        old_db = os.path.join(self.root, "old.db")
+        with store._connect(old_db) as conn:
+            conn.executescript(
+                """
+                CREATE TABLE recipe (
+                  id INTEGER PRIMARY KEY, recipe_id TEXT, recipe_type TEXT,
+                  time_ticks INTEGER, xp REAL, conditional TEXT, parsed INTEGER
+                );
+                CREATE TABLE recipe_output (recipe_pk INTEGER, kind TEXT, ref TEXT);
+                CREATE TABLE recipe_input (recipe_pk INTEGER, kind TEXT, ref TEXT);
+                CREATE TABLE item_tag (tag TEXT, item_id TEXT);
+                """
+            )
+        text = recipe_query.search(old_db, "testmod:water", "uses")
+        self.assertIn("尚未构建或版本过旧", text)
 
     def test_ambiguous_name_returns_candidates(self):
         text = recipe_query.search(self.db, "测试锭", "howto")
@@ -813,12 +1443,15 @@ class RecipeQueryTest(unittest.TestCase):
                     "inputs": 20,
                     "outputs": 12,
                     "tags": 4,
+                    "fluid_tags": 2,
+                    "gas_tags": 1,
                     "unparsed": 1,
                     "dead": 2,
                 },
             }
         )
         self.assertIn("配方：10 条 / 3 种类型", text)
+        self.assertIn("标签：物品 4 / 流体 2 / 气体 1", text)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+{"file":".trellis/tasks/11-25-chemical-recipe-semantics/prd.md","reason":"核对气体、泥浆、Rotary 和覆盖验收"}
+{"file":".trellis/tasks/11-25-chemical-recipe-semantics/design.md","reason":"核对最小化学品范围、双向拆分位置与已知缺口"}
+{"file":".trellis/tasks/11-25-chemical-recipe-semantics/implement.md","reason":"核对执行清单、门禁和回滚点"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/design.md","reason":"核对共享逻辑配方与查询契约"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/implement.md","reason":"核对真实查询和回归命令"}
+{"file":".trellis/tasks/11-25-fluid-recipe-query/research/fluid-recipe-audit.md","reason":"对照真实 Mekanism 样本检查方向与完整性"}
+{"file":".trellis/spec/backend/recipe-kb.md","reason":"检查覆盖清理、查询和文档一致性"}

@@ -145,6 +145,10 @@ def format_rebuild(stats: dict) -> str:
             rec.get("count", 0), rec.get("types", 0), rec.get("inputs", 0),
             rec.get("outputs", 0), rec.get("tags", 0), rec.get("unparsed", 0),
             rec.get("dead", 0)))
+        lines.append(
+            f"标签：物品 {rec.get('tags', 0)} / "
+            f"流体 {rec.get('fluid_tags', 0)} / 气体 {rec.get('gas_tags', 0)}"
+        )
     elif rec.get("status") == "failed":
         lines.append("⚠️ 配方知识库重建失败：%s" % rec.get("error"))
     if stats.get("warnings"):
