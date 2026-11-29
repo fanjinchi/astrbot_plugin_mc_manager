@@ -51,11 +51,11 @@ python3 ./.trellis/scripts/task.py archive <name>        # move to archive/{year
 python3 ./.trellis/scripts/task.py list [--mine] [--status <s>]
 python3 ./.trellis/scripts/task.py list-archive
 
-# Code-spec context (injected into implement/check agents via JSONL).
+# Code-spec context (loaded by the main session and passed to Matt agents via JSONL pointers).
 # `implement.jsonl` / `check.jsonl` are seeded (empty) on `task create` for sub-agent-capable
 # platforms; the AI registers context pointers (spec / tickets / research paths from the Matt
 # `to-spec` → `to-tickets` flow) during planning. `validate` fails
-# and `start` refuses while a seeded manifest is still empty — sub-agents would run with
+# and `start` refuses while a seeded manifest is still empty — Matt sub-agents would run with
 # zero spec context. Pass `start --allow-empty-context` when that is intentional.
 python3 ./.trellis/scripts/task.py add-context <name> <action> <file> <reason>
 python3 ./.trellis/scripts/task.py list-context <name> [action]
@@ -243,13 +243,13 @@ Inline mode: skip jsonl curation; `to-spec` / `to-tickets` still run and child t
      therefore must cover every required step from implementation through
      commit, including Phase 3.3 spec update and Phase 3.4 commit. -->
 
-Sub-agent dispatch protocol applies to all platforms and all Trellis-dispatched sub-agents (`trellis-implement` / `trellis-check` / `trellis-research`), including native Codex `SubagentStart` context injection with child-side pull fallback, class-2 Gemini/Qoder/Copilot/Reasonix/Trae/Grok/Kimi Code, and hook-backed ZCode/Snow: every dispatch prompt starts with `Active task: <task path from task.py current>` before role-specific instructions. Matt skills that dispatch their own internal sub-agents (e.g. `implement-spec`) are out of scope — they use context pointers, not `Active task:`. On Grok Build, use `spawn_subagent` with `subagent_type` set to the Trellis agent name (e.g. `trellis-implement`). On Kimi Code, dispatch the project custom agents `trellis-implement` / `trellis-check` / `trellis-research` (installed by `trellis init --kimi` under `.kimi-code/agents/`); the built-in `coder` / `explore` are fallbacks only, and `explore` is read-only so it cannot persist research. `AgentSwarm` runs only after the user enables swarm mode and shares the working tree — no worktree isolation — so serialize implementers unless the tickets touch disjoint files. On Pi / Oh My Pi there is no concurrent sub-agent: `trellis_subagent` queues tasks that execute **one at a time** in FIFO order, so a dispatch is a serial turn, not a parallel worker.
+Matt sub-agent dispatch protocol applies to every platform except Oh My Pi's legacy path: Matt skills own implementation, review, and research, using the platform's built-in sub-agent mechanism rather than Trellis custom agent types. The main session owns orchestration and gives each fresh agent self-contained context pointers; every task-related dispatch prompt starts with `Active task: <task path from task.py current>`, except Pi prompts put `/skill:task-*` first and `Active task: <task path>` immediately after it. Review agents only report findings; the main session verifies and fixes them, then runs review again. On Pi, use `push-task` with the Pi-local Matt skills and `/skill:task-implement`, `/skill:task-review`, or `/skill:task-research`; task branches share the working tree and run **one at a time** in FIFO order. On Kimi Code, use built-in agents (`coder` for writes, `explore` only for read-only lookups); `AgentSwarm` requires user-enabled swarm mode and shares the working tree, so serialize implementers unless tickets touch disjoint files. Oh My Pi remains on its existing `trellis_subagent` path.
 
 [workflow-state:in_progress]
-Tools: `trellis-research` is a sub-agent type; `trellis-update-spec` is a skill. Implementation and review are Matt skills (`implement` / `implement-spec` + `tdd` / `code-review`) loaded from the skill catalog, or Trellis agents (`trellis-implement` / `trellis-check`) on platforms that dispatch them.
-Flow: implement (`implement` / `implement-spec` + `tdd`, or `trellis-implement`) -> review (`code-review`, or `trellis-check`) -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`.
-Parallel dispatch is allowed (the host rule exempts `implement-spec`); pick frontier-ready tickets and dispatch implementers concurrently. Sub-agent self-exemption: a spawned implementer must not spawn further implement/review agents — dispatch is main-session only.
-Dispatch prompt starts with `Active task: <task path from task.py current>`. Read context: jsonl pointer entries -> `prd.md` -> `design.md if present` -> `implement.md if present` -> the parent task's `design.md` / `prd.md` when `task.json` declares a `parent` (shared contracts are stated there once).
+Tools: implementation uses Matt `implement` / `implement-spec` + `tdd`; review uses `code-review`; research uses `research`; `trellis-update-spec` is a skill. Matt skills use built-in sub-agents, never Trellis custom agent types (Oh My Pi excepted).
+Flow: implement -> `code-review` report -> main-session fixes and re-review -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`.
+The main session orchestrates all Matt sub-agents. Pick frontier-ready tickets; on a shared working tree, serialize implementers unless tickets touch disjoint files. A spawned implementer must not spawn further implement/review agents.
+Use self-contained context pointers: jsonl entries -> `prd.md` -> `design.md if present` -> `implement.md if present` -> the parent task's `design.md` / `prd.md` when `task.json` declares a `parent`. Every task-related dispatch prompt starts with `Active task: <task path>`, except Pi puts `/skill:task-*` first and the Active task line second.
 [/workflow-state:in_progress]
 
 <!-- Per-turn breadcrumb: shown while status='in_progress' when
@@ -259,7 +259,7 @@ Dispatch prompt starts with `Active task: <task path from task.py current>`. Rea
 
 [workflow-state:in_progress-inline]
 Flow: `trellis-before-dev` -> Matt implement (`implement` / `implement-spec` + `tdd`) -> `code-review` -> validation -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`.
-Do not dispatch implement/check sub-agents in inline mode (parallel `implement-spec` still allowed under the host exemption).
+Do not dispatch Trellis custom implement/check agents in inline mode. `implement-spec` may dispatch Matt built-in agents under the host exemption; apply the shared-tree rules in "Skill Routing".
 Read context: `prd.md` -> `design.md if present` -> `implement.md if present` -> the parent task's `design.md` / `prd.md` when `task.json` declares a `parent`, plus relevant spec/research loaded by skills.
 [/workflow-state:in_progress-inline]
 
@@ -305,12 +305,12 @@ The Matt catalog is large and half of it is not installed here, so route from th
 | Reading legwork, third-party API facts | `research` -> `{TASK_DIR}/research/` |
 | A bug that resists a first look | `diagnosing-bugs` |
 | Incoming bug report / external issue | `triage` |
-| Write production code | `implement` (one ticket) / `implement-spec` (whole graph, frontier-parallel) |
+| Write production code | `implement` (one ticket) / `implement-spec` (whole graph, frontier order) |
 | Per-slice red-green | `tdd` |
 | Review a diff | `code-review` |
 | None of the above fits | `ask-matt`, then map any skill it names but does not install here to an installed fallback |
 
-`implement` vs `implement-spec`: use `implement` for one ticket (or a couple) worked in the current context; use `implement-spec` when the ticket graph has several frontier-ready tickets and you want them built in parallel on one integration branch. On Pi / Oh My Pi `implement-spec` degrades to serial: one ticket at a time, mainline gating each result.
+`implement` vs `implement-spec`: use `implement` for one ticket (or a couple); use `implement-spec` to orchestrate a larger ticket graph from the main session. Both use the platform's built-in agents, not Trellis custom agent types. Trellis overrides their generic tracker, branch, and completion steps: the task directory is the only tracker; do not request Matt tracker setup, create an integration branch or PR, close external tickets, or commit/merge automatically. Stay on the current branch and leave the tree dirty for Phase 3.4. Skip `implement`'s final review/commit and `implement-spec`'s final review because Phase 2.2 owns review. Preserve `implement-spec`'s frontier order and fresh context pointers; on a shared tree, serialize implementers unless tickets touch disjoint files. On Pi, orchestration stays in the main session and each unit runs serially through `push-task`.
 
 ### Active Task Routing
 
@@ -324,20 +324,29 @@ When a user request matches one of these intents inside an active task, route fi
 - Engineering execution details -> mattpocock skills as needed (`tdd`, `diagnosing-bugs`, `code-review`, `prototype`, `research`, `grilling`, ...; installed at `~/.agents/skills/`).
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, ZCode, Snow, Reasonix, Trae, Grok]
-[Pi, Oh My Pi]
+[Pi]
+
+- Planning or unclear requirements -> Matt `grill-with-docs` → `to-spec` → `to-tickets` (pi-local copies under `~/.pi/agent/skills/`).
+- `in_progress` implementation -> main-session Matt `implement` / `implement-spec` + `tdd`, using `push-task` and `/skill:task-implement` when a fresh context is useful. Review via `code-review` with `/skill:task-review`; reviewers only report, and the mainline sends fixes back with `resume-task` or queues one implementation task before re-review. Tasks run **one at a time**.
+- Research -> Matt `research` with `/skill:task-research`, writing to `{TASK_DIR}/research/`.
+- Repeated debugging -> `trellis-break-loop`; spec updates -> `trellis-update-spec`.
+- Engineering execution details -> mattpocock skills as needed (`tdd`, `diagnosing-bugs`, `code-review`, `prototype`, `research`, `grilling`, ...; pi-local copies at `~/.pi/agent/skills/`).
+
+[/Pi]
+[Oh My Pi]
 
 - Planning or unclear requirements -> Matt `grill-with-docs` → `to-spec` → `to-tickets` (same flow; the skills are pi-local copies under `~/.pi/agent/skills/`).
 - `in_progress` implementation/check -> Trellis `trellis-implement` with Matt `tdd` discipline, executed through the pi task queue: **one task at a time**, mainline gates each result.
 - Repeated debugging -> `trellis-break-loop`; spec updates -> `trellis-update-spec`.
 - Engineering execution details -> mattpocock skills as needed (`tdd`, `diagnosing-bugs`, `code-review`, `prototype`, `research`, `grilling`, ...; pi-local copies at `~/.pi/agent/skills/`).
 
-[/Pi, Oh My Pi]
+[/Oh My Pi]
 
 [Kimi Code]
 
 - Planning or unclear requirements -> Matt `grill-with-docs` → `to-spec` → `to-tickets` (Kimi-local copies under `~/.kimi-code/skills/`; shared install under `~/.agents/skills/`).
-- `in_progress` implementation/check -> dispatch the project custom agents `trellis-implement` (with Matt `tdd` discipline) and `trellis-check` from `.kimi-code/agents/`; the stock agents read `implement.jsonl` / `check.jsonl` themselves. Subagents must not commit; the mainline commits at Phase 3.4. If `.kimi-code/agents/` is missing (a project initialized only with `--dsh`), run `trellis init --kimi` in the project root to add the Kimi entry points.
-- Research -> `trellis-research` custom agent (writes to `{TASK_DIR}/research/`). The built-in `explore` agent is read-only and cannot persist a report; use it only for throwaway lookups.
+- `in_progress` implementation -> main-session Matt `implement` / `implement-spec` + `tdd`; when delegating, use the built-in `coder` with self-contained context pointers. Review via `code-review` with two built-in review agents; they only report, and the mainline fixes and re-reviews. Subagents must not commit; the mainline commits at Phase 3.4.
+- Research -> Matt `research` with a built-in write-capable agent, writing to `{TASK_DIR}/research/`. The built-in `explore` agent is read-only; use it only for throwaway lookups.
 - Repeated debugging -> `trellis-break-loop`; spec updates -> `trellis-update-spec`.
 - Engineering execution details -> mattpocock skills as needed (`tdd`, `diagnosing-bugs`, `code-review`, `prototype`, `research`, `grilling`, ...; available at `~/.agents/skills/` (shared) or `~/.kimi-code/skills/` (Kimi-local copies)).
 - Session identity -> Kimi exports no session id to Bash. Prefix `task.py` with `TRELLIS_CONTEXT_ID=<id>` (the optional UserPromptSubmit hook prints one); otherwise `task.py start` runs degraded and `task.py current` returns nothing.
@@ -429,22 +438,23 @@ Research can happen at any time during requirement exploration. It isn't limited
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, ZCode, Snow, Reasonix, Trae, Grok]
 
-Spawn the research sub-agent:
-
-- **Agent type**: `trellis-research`
-- **Task description**: Research <specific question>
-- **Key requirement**: Research output MUST be persisted to `{TASK_DIR}/research/`
+Load Matt `research` and let it dispatch the platform's built-in write-capable background agent. Give the agent a self-contained question and require one cited Markdown report under `{TASK_DIR}/research/`; do not use a Trellis custom agent type.
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, ZCode, Snow, Reasonix, Trae, Grok]
-[Pi, Oh My Pi]
+[Pi]
+
+Load the Pi-local Matt `research` skill. `push-task` a self-contained research question beginning with `/skill:task-research`, put `Active task: <task path>` on the next line, and require one cited Markdown report under `{TASK_DIR}/research/`. Task branches run **serially**, one at a time, and report paths through `[task-result: ...]`. Cheap lookups (read/grep/fetch) are faster inline.
+
+[/Pi]
+[Oh My Pi]
 
 Queue a research task with `trellis_subagent` (agent `trellis-research`, single mode, self-contained prompt — a fresh task does not see this conversation). It runs **serially**, one task at a time, persists findings to `{TASK_DIR}/research/`, and reports the file paths next turn. Cheap lookups (read/grep/fetch) are faster inline; queue only the reading legwork that would otherwise flood the context.
 
-[/Pi, Oh My Pi]
+[/Oh My Pi]
 
 [Kimi Code]
 
-Dispatch the project custom agent `trellis-research` (`subagent_type: trellis-research`, installed by `trellis init --kimi`); its prompt starts with `Active task: <task path>` and it persists the report to `{TASK_DIR}/research/`. Do not use the built-in `explore` agent for this — it is read-only and cannot write the report. The Matt `research` skill is the fallback when you want its cited-Markdown format.
+Load Matt `research` and dispatch a built-in write-capable agent (`coder`, not a Trellis custom agent). Its prompt starts with `Active task: <task path>`, contains a self-contained research question, and requires one cited Markdown report under `{TASK_DIR}/research/`. Do not use the built-in `explore` agent for this — it is read-only and cannot write the report.
 
 [/Kimi Code]
 
@@ -468,7 +478,7 @@ Brainstorm and research can interleave freely — pause to research a technical 
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, ZCode, Snow, Reasonix, Trae, Grok]
 
-Curate `implement.jsonl` and `check.jsonl` so the Phase 2 implementers get the right spec/tickets/research context — these entries are exactly the Matt context-pointer list. These files were seeded on `task create` with a single self-describing `_example` line; register real entries produced by the `to-spec` / `to-tickets` flow (spec files, ticket child tasks, research notes).
+Curate `implement.jsonl` and `check.jsonl` so the main session can give Phase 2 Matt implementers and reviewers the right spec/tickets/research context — these entries are exactly the Matt context-pointer list. These files were seeded on `task create` with a single self-describing `_example` line; register real entries produced by the `to-spec` / `to-tickets` flow (spec files, ticket child tasks, research notes).
 
 **Location**: `{TASK_DIR}/implement.jsonl` and `{TASK_DIR}/check.jsonl` (already exist).
 
@@ -513,15 +523,20 @@ Ready gate: both `implement.jsonl` and `check.jsonl` must contain at least one r
 Skip this step only when both files already have real curated entries.
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, ZCode, Snow, Reasonix, Trae, Grok]
-[Pi, Oh My Pi]
+[Pi]
+
+Curate `implement.jsonl` and `check.jsonl` exactly as above. The main session reads them and puts the relevant paths into each self-contained `push-task` prompt; a fresh task branch does not inherit the conversation.
+
+[/Pi]
+[Oh My Pi]
 
 Curate `implement.jsonl` and `check.jsonl` exactly as above — a queued pi task reads them from disk, so they are the only context it gets besides its prompt.
 
-[/Pi, Oh My Pi]
+[/Oh My Pi]
 
 [Kimi Code]
 
-Curate `implement.jsonl` and `check.jsonl` exactly as above — the stock `trellis-implement` / `trellis-check` custom agents read them from disk. The dispatch prompt still starts with `Active task: <path>`; the jsonl is context, not a substitute for that line.
+Curate `implement.jsonl` and `check.jsonl` exactly as above. The main session reads them and passes the relevant paths to each built-in Matt agent. Every task-related dispatch prompt starts with `Active task: <path>`; the jsonl is context, not a substitute for that line.
 
 [/Kimi Code]
 
@@ -591,20 +606,24 @@ Goal: turn reviewed planning artifacts into code that passes quality checks.
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, ZCode, Snow]
 
-Spawn the implement sub-agent:
+Load Matt `implement-spec` for the ticket graph or `implement` per ticket in the main session, with `tdd` red-green per slice and the Trellis overrides in "Skill Routing". Matt skills dispatch only the platform's built-in agents; do not select a Trellis custom agent type.
 
-- **Method**: Matt — `implement-spec` (whole ticket graph, frontier-parallel implementers, one integration branch) or `implement` per ticket; each implementer drives `tdd` red-green per slice
-- **Agent type**: `trellis-implement`
-- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check
-- **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, then tell the spawned agent it is already the `trellis-implement` sub-agent and must implement directly, not spawn another `trellis-implement` / `trellis-check`.
-
-The platform hook/plugin auto-handles:
-- Reads `implement.jsonl` and injects referenced spec/research files into the agent prompt
-- Injects `prd.md`, `design.md` if present, and `implement.md` if present
-- For Codex, `SubagentStart` supplies native context injection; the agent profile keeps child-side loading as the fallback
+- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check.
+- **Dispatch prompt**: The prompt MUST start with `Active task: <task path>`, then provide self-contained context pointers and forbid further implement/review dispatch and all git commits.
+- **Context**: Read `implement.jsonl` in the main session and pass its relevant pointers, plus `prd.md`, `design.md` if present, and `implement.md` if present. Codex may additionally use native `SubagentStart` injection.
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, ZCode, Snow]
-[Pi, Oh My Pi]
+[Pi]
+
+The main session loads Pi-local Matt `implement-spec` for the ticket graph or `implement` per ticket and orchestrates `push-task`; apply the Trellis overrides in "Skill Routing".
+
+- **Method**: For each frontier ticket, `push-task` a self-contained prompt beginning with `/skill:task-implement`, put `Active task: <task path>` on the next line, and include `tdd`, the agreed seams, and relevant context pointers. **One task at a time**: wait for `[task-result: ...]`, verify it, then queue the next. N tickets cost N serial turns.
+- **Shared-tree hazard**: every implement prompt must say "leave the tree dirty; do not commit, do not revert". The mainline verifies each result and queues the next on the same dirty tree; Phase 3.4 owns the commit gate.
+- **Task description**: implement the reviewed artifacts, drive `tdd` red-green per slice, consult `{TASK_DIR}/research/`, run project lint and type-check, report files touched and verification results.
+- **Recursion guard**: a task branch must not queue further tasks — dispatch is mainline-only.
+
+[/Pi]
+[Oh My Pi]
 
 The main session orchestrates; the pi extension queues the work.
 
@@ -613,59 +632,48 @@ The main session orchestrates; the pi extension queues the work.
 - **Task description**: implement the reviewed artifacts, drive `tdd` red-green per slice, consult `{TASK_DIR}/research/`, run project lint and type-check, report files touched and verification results.
 - **Recursion guard**: a queued task must not queue further tasks — dispatch is mainline-only.
 
-[/Pi, Oh My Pi]
+[/Oh My Pi]
 
 [Kimi Code]
 
-Dispatch the project custom agent (installed by `trellis init --kimi`):
+Load Matt `implement-spec` for the ticket graph or `implement` per ticket in the main session, with `tdd` red-green per slice and the Trellis overrides in "Skill Routing".
 
-- **Method**: `trellis-implement` with Matt `tdd` discipline (red-green per slice). For a whole ticket graph, `implement-spec` is a main-session skill — load it in the main session instead of dispatching this agent.
-- **Agent type**: `trellis-implement` (`subagent_type: trellis-implement`, definition at `.kimi-code/agents/trellis-implement.md`). The built-in `coder` is a fallback only when the project has no custom agent; if used, pass the `.kimi-code/skills/trellis-implement/SKILL.md` instructions and the same guards.
+- **Agent type**: when delegating, use the built-in `coder`; never use a Trellis custom agent. Pass the relevant task/research/spec context pointers rather than expecting an agent profile to load them.
 - **Dispatch prompt guard**: the prompt MUST start with `Active task: <task path>` and state: implement directly, do not spawn another implement/review agent, do not `git commit` / `git push`, leave the tree dirty.
 - **Task description**: implement the reviewed artifacts, drive `tdd` red-green per slice, consult `{TASK_DIR}/research/`, finish by running project lint and type-check.
-- **Concurrency**: `Agent` / `AgentSwarm` share the session's working tree; Kimi exposes no worktree option (only `prompt` / `description` / `subagent_type` / `model`), and `AgentSwarm` requires the user to enable swarm mode. Serialize implementers by default. Only swarm tickets that touch disjoint files, and still let the mainline verify each result. Do not let a coder commit — Phase 3.4 owns the commit gate. `Tower` is a separate experimental mode with mission worktrees; do not mix it into this flow.
+- **Concurrency**: `Agent` / `AgentSwarm` share the session's working tree; Kimi exposes no worktree option, and `AgentSwarm` requires the user to enable swarm mode. Serialize implementers by default. Only swarm tickets that touch disjoint files, and still let the mainline verify each result. `Tower` is a separate experimental mode with mission worktrees; do not mix it into this flow.
 
 [/Kimi Code]
 
 
 [Gemini, Qoder, Copilot, Reasonix, Trae, Grok]
 
-Spawn the implement sub-agent:
+Load Matt `implement-spec` for the ticket graph or `implement` per ticket in the main session, with `tdd` red-green per slice and the Trellis overrides in "Skill Routing". Use only the platform's built-in general-purpose agents for delegation.
 
-- **Method**: Matt — `implement-spec` (whole ticket graph, frontier-parallel implementers, one integration branch) or `implement` per ticket; each implementer drives `tdd` red-green per slice
-- **Agent type**: `trellis-implement`
-- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check
-- **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, then explicitly say the spawned agent is already `trellis-implement` and must implement directly without spawning another `trellis-implement` / `trellis-check`.
-
-The pull-based sub-agent definition auto-handles the context load requirement:
-- Resolves the active task with `task.py current --source`, then reads `prd.md`, `design.md` if present, and `implement.md` if present
-- Reads `implement.jsonl` and requires the agent to load each referenced spec/research file before coding
+- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check.
+- **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, provide self-contained context pointers, and forbid further implement/review dispatch and all git commits.
+- **Context**: The main session reads `implement.jsonl`, `prd.md`, `design.md` if present, and `implement.md` if present, then passes the relevant pointers to each agent.
 
 [/Gemini, Qoder, Copilot, Reasonix, Trae, Grok]
 
 [Kiro]
 
-Spawn the implement sub-agent:
+Load Matt `implement-spec` for the ticket graph or `implement` per ticket in the main session, with `tdd` red-green per slice and the Trellis overrides in "Skill Routing". Use only Kiro's built-in general-purpose agents for delegation.
 
-- **Method**: Matt — `implement-spec` (whole ticket graph, frontier-parallel implementers, one integration branch) or `implement` per ticket; each implementer drives `tdd` red-green per slice
-- **Agent type**: `trellis-implement`
-- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check
-- **Dispatch prompt guard**: Tell the spawned agent it is already the `trellis-implement` sub-agent and must implement directly, not spawn another `trellis-implement` / `trellis-check`.
-
-The platform prelude auto-handles the context load requirement:
-- Reads `implement.jsonl` and injects referenced spec/research files into the agent prompt
-- Injects `prd.md`, `design.md` if present, and `implement.md` if present
+- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check.
+- **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, provide self-contained context pointers, and forbid further implement/review dispatch and all git commits.
+- **Context**: Read `implement.jsonl` and the task artifacts in the main session; platform prelude injection may supplement these pointers but does not replace them.
 
 [/Kiro]
 
 [codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 1. Load the `trellis-before-dev` skill to read project guidelines
-2. Load the Matt flow: `implement-spec` (whole ticket graph: frontier-parallel implementers, one integration branch) or `implement` per ticket; drive `tdd` red-green per slice
+2. Load the Matt flow: `implement-spec` for the ticket graph or `implement` per ticket; drive `tdd` red-green per slice and apply the Trellis overrides in "Skill Routing"
 3. Read `{TASK_DIR}/prd.md`, then `design.md` if present, then `implement.md` if present, plus materials under `{TASK_DIR}/research/`; if `task.json` declares a `parent`, read the parent's `design.md` first — shared contracts are stated there once and only pointed at here
-4. Parallel implementers are allowed: the host global rule treats choosing `implement-spec` as explicit opt-in for sub-agents — no extra confirmation needed
+4. Matt skills may dispatch built-in sub-agents without Trellis custom agent types. On a shared tree, serialize implementers unless tickets touch disjoint files.
 5. Implement the code per reviewed artifacts, then run project lint and type-check
-6. Do not commit in this step — 3.4 owns the commit gate. If the Matt skill's final step says to commit, skip it and leave the tree dirty. Exception: `implement-spec` commits on its integration branch by design; if you use it, treat those commits as the work commits and skip 3.4's plan (go to 3.5 after verifying the tree is clean).
+6. Do not commit in this step — 3.4 owns the commit gate. If the Matt skill's final step says to commit or create/merge an integration branch, skip it and leave the current branch dirty.
 
 [/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
@@ -673,42 +681,42 @@ The platform prelude auto-handles the context load requirement:
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, ZCode, Snow, Reasonix, Trae, Grok]
 
-Spawn the review sub-agent:
+Load Matt `code-review` in the main session. It runs Standards and Spec as two built-in review agents; do not select a Trellis custom agent type.
 
-- **Method**: Matt `code-review` — two axes: Standards (project specs) + Spec (does the change match `prd.md` / `design.md` / tickets)
-- **Agent type**: `trellis-check`
-- **Task description**: Review all code changes against specs and task artifacts; fix any findings directly; ensure lint and type-check pass
-- **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, then tell the spawned agent it reviews/fixes directly, not spawn another review or implement agent.
-- **Host review protocol**: give the reviewer detailed file paths, ask it to write temporary verification scripts, and pass the pragmatic principle (only real-world problems, no theoretical edge cases).
-
-The check agent's job:
-- Review code changes against specs
-- Review code changes against `prd.md`, `design.md` if present, and `implement.md` if present, plus the parent task's `design.md` / `prd.md` when `task.json` declares a `parent` (shared contracts live there, not in the child)
-- Auto-fix issues it finds
-- Run lint and typecheck to verify
+- **Diff**: use the branch point before 2.1. For a dirty tree, run `git add -N .` and review `git diff HEAD`; for committed work, use `git diff <base>...HEAD`.
+- **Spec context**: supply `prd.md`, `design.md` if present, `implement.md` if present, relevant `check.jsonl` pointers, and the parent task's `design.md` / `prd.md` when `task.json` declares a `parent`.
+- **Host review protocol**: give reviewers detailed file paths, ask for temporary verification scripts where useful, and pass the pragmatic principle (only real-world problems, no theoretical edge cases).
+- **Fix ownership**: reviewers only report. The main session verifies findings, fixes real issues itself or through one built-in implementer, runs lint/typecheck, and repeats `code-review` until green.
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, ZCode, Snow, Reasonix, Trae, Grok]
-[Pi, Oh My Pi]
+[Pi]
+
+Load Pi-local Matt `code-review` in the main session. Queue Standards and Spec with `push-task`, each prompt beginning with `/skill:task-review` and `Active task: <task path>` on the next line; they run serially and only report findings.
+
+Phase 2.1 leaves the tree dirty, so run `git add -N .` and pass `git diff HEAD`; for committed work, pass `git diff <base>...HEAD`. Include `check.jsonl` pointers and task artifacts in the self-contained prompts. The mainline verifies findings and sends fixes back with `resume-task` or queues one `/skill:task-implement` fix task, then runs verification and `code-review` again until green. Commit only at Phase 3.4 — do not commit just to give reviewers a range.
+
+[/Pi]
+[Oh My Pi]
 
 Queue one review task (`trellis_subagent`, agent `trellis-check`) after the implement result lands. Phase 2.1 leaves the tree dirty, so the agent reviews the working-tree diff itself (`git add -N .` first so new files appear, then `git diff HEAD`); give it the base commit if it needs a range. The agent reads `check.jsonl`, reviews against specs and task artifacts, fixes findings directly, and runs lint/type-check; re-check until green. Commit only at Phase 3.4 — do not commit just to give the reviewer a range. (`code-review` is the main-session alternative when you want a report without fixes.)
 
-[/Pi, Oh My Pi]
+[/Oh My Pi]
 
 [Kimi Code]
 
-Spawn the project custom agent `trellis-check` (`subagent_type: trellis-check`, definition at `.kimi-code/agents/trellis-check.md`). Phase 2.1 leaves the tree dirty, so pass the working-tree diff (`git add -N .` first so new files appear, then `git diff HEAD`); if the work was already committed, use `git diff <base>...HEAD` instead. The agent reads `check.jsonl`, reviews against specs and task artifacts, fixes findings directly, and runs lint/type-check; re-check until green. The mainline commits only at Phase 3.4 — do not commit just to give the reviewer a diff. (`code-review` is the main-session alternative when you want a report without fixes.)
+Load Matt `code-review` in the main session and run its Standards and Spec axes with two read-only built-in review agents in parallel; never use a Trellis custom agent. Phase 2.1 leaves the tree dirty, so run `git add -N .` and pass `git diff HEAD`; if the work was already committed, use `git diff <base>...HEAD` instead. Supply `check.jsonl` pointers and task artifacts in both prompts. Reviewers only report: the mainline verifies findings, fixes them itself or through one built-in `coder`, runs lint/type-check, and repeats `code-review` until green. The mainline commits only at Phase 3.4 — do not commit just to give reviewers a diff.
 
 [/Kimi Code]
 
 
 [codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
-Load the `code-review` skill and review the diff on both axes (Standards + Spec). The fixed point is the branch point before 2.1: if 2.1 left the tree dirty (the default), pass `git diff HEAD` (working tree; run `git add -N .` first so new files appear); if 2.1 committed (`implement-spec`), use `git diff <branch-point>...HEAD`.
+Load the `code-review` skill and review the diff on both axes (Standards + Spec). The fixed point is the branch point before 2.1: if 2.1 left the tree dirty (the default), pass `git diff HEAD` (working tree; run `git add -N .` first so new files appear); if the work was already committed, use `git diff <branch-point>...HEAD`.
 - Spec compliance (`prd.md` / `design.md` / tickets, plus the parent task's contracts when `task.json` declares a `parent`)
 - lint / type-check / tests
 - Cross-layer consistency (when changes span layers)
 
-If issues are found → fix → re-check, until green. On this platform `trellis-check` is retired; legacy references may be treated as an alias for `code-review`. (Kimi Code is different: there `trellis-check` is a live custom agent.)
+Reviewers only report findings. The main session fixes real issues itself or through one built-in implementer, then re-checks until green. On every Matt-flow platform, `code-review` replaces `trellis-check`; Oh My Pi alone keeps its legacy path.
 
 [/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
