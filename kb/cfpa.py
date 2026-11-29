@@ -3,7 +3,8 @@
 包名是**离散映射表**，不是"主版本取前两位"（1.13/1.14/1.15/1.17 官方没有包）。
 发布源用 GitHub /releases/latest（实测 tag = autobuild，全版本资产齐全），不用按时间
 最新的 Snapshot（实测它只带 1.21 一个版本）。md5 资产名是 <版本>.md5（如 1.20.md5），
-内容是**大写** hex，比较时必须 lower()。
+内容是**大写** hex，比较时必须 lower()。缓存校验先比镜像 md5、再比 GitHub md5：两边
+autobuild 会不同步（实测镜像落后两周），只按 GitHub 的 md5 判断会让每次重建都重下镜像旧包。
 
 合并规则（与 research/08 实测口径一致）：只读 assets/*/lang/zh_cn.json；剔除空值、
 .name 后缀、含冒号的 key、非 item/block/entity/fluid 前缀；按整串 id > 首段 id >
@@ -80,15 +81,8 @@ def _md5_file(path):
     return h.hexdigest()
 
 
-def _remote_md5(md5_name, log):
-    """从 GitHub autobuild 或镜像目录取远端 md5（32B）；都失败返回空串。"""
-    try:
-        data = json.loads(_http_get(_RELEASES_API, timeout=30).decode("utf-8-sig"))
-        assets = {a.get("name"): a.get("browser_download_url") for a in data.get("assets", [])}
-        if md5_name in assets:
-            return _read_remote_md5(assets[md5_name])
-    except Exception as e:
-        log("读取远端 md5 失败：%s" % e)
+def _mirror_md5(md5_name, log):
+    """从 BMCLAPI 镜像目录取远端 md5（32B）；失败返回空串。"""
     try:
         listing = _http_get(_MIRROR_DIR, timeout=30).decode("utf-8", "replace")
         for href in re.findall(r'href="([^"]+)"', listing):
@@ -97,6 +91,18 @@ def _remote_md5(md5_name, log):
                 return _read_remote_md5(url)
     except Exception as e:
         log("从镜像读取 md5 失败：%s" % e)
+    return ""
+
+
+def _github_md5(md5_name, log):
+    """从 GitHub autobuild 取远端 md5（32B）；失败返回空串。"""
+    try:
+        data = json.loads(_http_get(_RELEASES_API, timeout=30).decode("utf-8-sig"))
+        assets = {a.get("name"): a.get("browser_download_url") for a in data.get("assets", [])}
+        if md5_name in assets:
+            return _read_remote_md5(assets[md5_name])
+    except Exception as e:
+        log("从 GitHub 读取 md5 失败：%s" % e)
     return ""
 
 
@@ -201,11 +207,15 @@ def fetch_zip(version: str, data_dir: str, allow_download: bool = True, log=None
             if not allow_download:
                 return cached, {"name": zip_name, "md5": local_md5, "tag": "本地缓存"}
             actual = _md5_file(cached)
-            remote = _remote_md5(md5_name, log)
-            if remote and actual == remote:
-                log("CFPA 缓存已是最新（md5 %s），跳过下载" % remote)
-                return cached, {"name": zip_name, "md5": remote, "tag": "本地缓存"}
-            if not remote and local_md5 and local_md5 == actual:
+            mirror_md5 = _mirror_md5(md5_name, log)
+            if mirror_md5 and actual == mirror_md5:
+                log("CFPA 缓存已是最新（md5 %s），跳过下载" % mirror_md5)
+                return cached, {"name": zip_name, "md5": mirror_md5, "tag": "本地缓存"}
+            github_md5 = _github_md5(md5_name, log)
+            if github_md5 and actual == github_md5:
+                log("CFPA 缓存已是最新（md5 %s），跳过下载" % github_md5)
+                return cached, {"name": zip_name, "md5": github_md5, "tag": "本地缓存"}
+            if not mirror_md5 and not github_md5 and local_md5 and local_md5 == actual:
                 return cached, {"name": zip_name, "md5": local_md5, "tag": "本地缓存"}
         if allow_download:
             t0 = time.perf_counter()
