@@ -277,3 +277,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 10: 实现 Thermal 保底产物与 Insolator 隐式水
+<!-- trellis-session: v=2 fp=04494fd0cd9993f0 -->
+
+**Date**: 2026-11-29
+**Task**: 实现 Thermal 保底产物与 Insolator 隐式水
+**Branch**: `master`
+
+### Summary
+
+完成 GitHub #12：保留 Thermal 原始 chance 并在查询层展示保底与追加概率；Insolator 按 1.19.x/1.20.1 源码补隐式水。89 项配方测试、AstrBot .venv 全量 235 项测试、编译与 Ruff 通过；CTI 310 个概率输出与原始 JSON 一致，252 条 Insolator 均有流体输入，临时数据库代表查询通过。完成 Standards/Spec 双轴评审并归档任务。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1e0d76b` | feat(recipe): 支持 Thermal 保底产物与隐式水 |
+
+### Status
+
+[OK] **Completed**
