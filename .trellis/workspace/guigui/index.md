@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 8
-- **Last Active**: 2026-11-22
+- **Total Sessions**: 9
+- **Last Active**: 2026-11-29
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~257 | Active |
+| `journal-1.md` | ~279 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 9 | 2026-11-29 | 补全流体配方解析与查询 | `8cd846c` | `master` |
 | 8 | 2026-11-22 | 二期配方知识库落地（静态扫描 + get_recipes） | `4e7f833` | `master` |
 | 6 | 2026-10-28 | RCON help 回退验收与父任务收尾 | `52dcac0`, `613697b` | `master` |
 | 5 | 2026-10-26 | 模组命令树导入与命令搜索落地（KubeJS 主路径） | `fa32f49`, `df48fb0`, `7018f61`, `7140012`, `b4233d9` | `master` |

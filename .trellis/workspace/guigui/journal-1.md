@@ -255,3 +255,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 9: 补全流体配方解析与查询
+<!-- trellis-session: v=2 fp=2256952998f15012 -->
+
+**Date**: 2026-11-29
+**Task**: 补全流体配方解析与查询
+**Branch**: `master`
+
+### Summary
+
+完成通用流体、气体与泥浆解析、Rotary 双向拆分及物品/流体查询闭环；CTI/Farming 临时库验收、双轴复审与 231 项全量测试通过。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8cd846c` | feat(recipe): 补全流体配方解析与查询 |
+
+### Status
+
+[OK] **Completed**
