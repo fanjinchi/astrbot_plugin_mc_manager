@@ -77,7 +77,7 @@ gas_tag(tag, gas_id)
 - 显式流体输出：`fluidOutput` / `fluid_output` / `outputFluid` / `resultfluid`；IF SNBT 与字典共用 `_fluid_stack()`，缺 Amount 记 0（未知），空 ID 或非正 amount 跳过。
 - IEp `secondary_result.chance` 可为字符串，沿用 `float()` 转换。
 - TConstruct `name` 流体输出与 Cyclic `mix` 使用显式流体上下文；对象同时有 `fluid` 和 `fluidTag` 时取明确 `fluid`。
-- Create `sequenced_assembly` 的 chance 仍按权重池归一；其它类型概率语义不在本任务改变，Thermal `chance>1` 留 #12。
+- Create `sequenced_assembly` 的 chance 按权重池归一；Thermal 保留原始 `chance>1`，其它类型仍按既有规则截断到 1.0。
 
 ### 数量与空值
 
@@ -94,6 +94,13 @@ gas_tag(tag, gas_id)
   2. `gasInput` → `fluidOutput`（气体→流体）。
 - Rotary 变体使用现有多叶子 `#idx` 和 `_drop_recipe()` 清理，缺输入或输出的方向不写入；`gasInput.tag` 为 `gas_tag`，通过 `gas_tag` 表按实际成员反查。
 - 不扩展 infusion、pigment、泥浆标签或全部 Mekanism 化学品。
+
+## Thermal 目标语义
+
+- 物品输出的 `count` / `chance` 按原始 JSON 保真落库，包括 `chance>1`；查询层按 `thermal:` 类型解释，不改 schema。
+- `chance<=1` 是普通概率产物；`chance>1` 的整数部分乘原始 `count` 为保底数量，小数部分是再追加一次原始 `count` 的概率。整数倍率不显示 0% 追加。
+- `thermal:insolator` 无显式流体输入时补 `minecraft:water`：1.19.x / 1.20.1 默认 500 mB，显式 `water` 覆盖默认值后乘 `water_mod`，结果用 `int()` 截断；已有 `fluid` / `fluid_tag` 输入时不重复补水。
+- 隐式水进入普通 `recipe_input`，水的 `uses` 复用既有查询；只展示 JSON 基础配方，不模拟催化剂或机器增益。
 
 ## 非配方与暂不支持类型
 
@@ -113,20 +120,22 @@ gas_tag(tag, gas_id)
 - `tag`、`fluid_tag`、`gas_tag` 分别通过 `item_tag`、`fluid_tag`、`gas_tag` 反查；泥浆只做完整 ID 直接匹配。
 - 名称解析复用 `items` 表；流体优先显示中文/英文名并标「流体」，气体/泥浆显示完整 ID 与类型，避免错误借用流体译名。
 - 物品数量显示 `×N`，流体/气体/泥浆显示 `N mB` 或「数量未知」。
-- 按 `recipe_type` 分组，每类最多 2 条，总数默认 8（上限 20）；概率、时间、条件配方和 KubeJS 降级保持既有行为。
+- 按 `recipe_type` 分组，每类最多 2 条，总数默认 8（上限 20）；时间、条件配方和 KubeJS 降级保持既有行为。
+- Thermal 物品输出按「Thermal 目标语义」显示保底与追加概率，不使用普通范围概率文案；流体输出不套用该分支。
 - PNC `thermo_plant` / `fluid_mixer` / `refinery` 追加「压力/温度等条件以 JEI 为准」；Amadron 不追加。
 
 ## 失败与后续边界
 
 - 单个 jar/JSON 或单条配方失败继续；未解析类型保留 `raw_json` 与「暂未解析」提示。
 - 配方重建整体失败不阻断物品库，`stats["recipes"].status="failed"`。
-- Thermal `chance>1`、Insolator 隐式水见 #12；Ad Astra 比例、AE2 相变见 #13；1.21 NeoForge 结构见 #14。
+- Ad Astra 比例、AE2 相变见 #13；1.21 NeoForge 结构见 #14。
 - IEp `base_ingredient`、Thermal `tree_extractor` 等物品/方块侧长尾见 #10；MI/GTCEu/TR/EIO 等未安装模组不做半解析。
 
 ## 验证
 
-- 离线：`tests/test_recipes.py` 85 例；全量 231 项标准库 `unittest` 通过。
+- 离线：`tests/test_recipes.py` 89 例；在 AstrBot `.venv` 环境运行全量 235 项标准库 `unittest` 通过（系统 Python 缺少 `astrbot`，不能作为全量测试环境）。
 - 真实数据只读扫描 + 临时副本：
   - CTI0.46：25,541 条逻辑配方；23 份有效 Rotary 声明拆成 46 条逻辑配方，Reaction 25、Washing 7。
+  - CTI0.46 Thermal：310 个 `chance>1` 输出与原始 JSON 逐项一致；252 条 Insolator 均有流体输入。
   - Farming：28,343 条；发酵 15 条非空流体输出，3 条空输出不产生流体产物。
-- 审计脚本：`.trellis/tasks/11-25-fluid-recipe-query/research/audit_fluid_coverage.py`，输出见 `cti-fluid-coverage.md` / `farming-fluid-coverage.md`。
+- 审计脚本：`.trellis/tasks/archive/2026-11/11-25-fluid-recipe-query/research/audit_fluid_coverage.py`，输出见 `cti-fluid-coverage.md` / `farming-fluid-coverage.md`；Thermal 审计见 `.trellis/tasks/11-29-thermal-output-water/research/audit_thermal_outputs.py`。

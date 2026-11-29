@@ -351,7 +351,9 @@ AstrBot 与 MC 不同机时，把 `runtime_dump/` 目录拷到插件数据目录
 可用 `limit` 调整（上限 20）。除常见 `fluid` / `tag` 外，还支持 Create `fluidTag`、Thermal `fluid_tag`、
 IE/PNC 编号流体输入、IF SNBT 流体栈、TConstruct `name` 流体栈、Cyclic `mix` 等真实模组形状。
 Mekanism Reaction 包含气体与物品输出，Washing 包含泥浆，Rotary 拆成流体→气体和气体→流体两条逻辑配方，
-气体标签也可按实际成员反查。
+气体标签也可按实际成员反查。Thermal 机器会区分保底产出与追加概率，例如 `chance=4.5` 显示保底 4 个、
+50% 概率追加 1 个；Insolator 会列出运行时隐式加入的水，支持默认水量、`water` 与 `water_mod`。
+这里只展示 JSON 基础配方，不模拟催化剂或机器增益后的最终概率。
 
 边界：
 
@@ -360,7 +362,7 @@ Mekanism Reaction 包含气体与物品输出，Washing 包含泥浆，Rotary �
 - `forge:conditional` 会拆开：`forge:false` 丢弃；能静态判定的条件判定，判不了的保留并标注。
 - 死配方、燃料/催化剂表、材料定义、世界生成表等不作为合成配方入库；Ad Astra 比例转化在完整比例语义支持前跳过。
 - 解析不了的配方类型保留原始 JSON 并标「暂未解析」，与「没有配方」区分。
-- PneumaticCraft 的压力/温度只提示以 JEI 为准；Thermal 概率与 Insolator 隐式水见 #12，Ad Astra 比例和 AE2 相变见 #13，
+- PneumaticCraft 的压力/温度只提示以 JEI 为准；Ad Astra 比例和 AE2 相变见 #13，
   1.21 NeoForge 结构见 #14，其余 Mekanism 化学品与物品侧长尾见 #10。
 - 当前真实扫描：CTI0.46 25,541 条逻辑配方（已排除非配方数据表），Farming 28,343 条。
 

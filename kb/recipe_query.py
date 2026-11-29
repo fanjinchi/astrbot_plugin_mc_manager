@@ -296,16 +296,30 @@ def _format_recipe(db_path, row, detail, names, tag_cache):
         )
         parts.append("%s：%s" % (label, text))
     if outputs:
-        text = "、".join(
-            "%s %s%s"
-            % (
-                _ref_text(db_path, o["kind"], o["ref"], names, tag_cache),
-                _count_text(o["count_min"], o["count_max"], o["kind"]),
-                "（%d%%）" % round(o["chance"] * 100) if o["chance"] < 1 else "",
+        formatted = []
+        for o in outputs:
+            count_text = _count_text(o["count_min"], o["count_max"], o["kind"])
+            chance_text = f"（{round(o['chance'] * 100)}%）" if o["chance"] < 1 else ""
+            if (
+                row["recipe_type"].startswith("thermal:")
+                and o["kind"] == "item"
+                and o["chance"] > 1
+                and o["count_min"] == o["count_max"]
+            ):
+                count = o["count_min"]
+                guaranteed = int(o["chance"]) * count
+                bonus_chance = o["chance"] - int(o["chance"])
+                count_text = f"×{guaranteed}"
+                chance_text = (
+                    f"，{round(bonus_chance * 100)}% 概率追加 ×{count}"
+                    if bonus_chance > 0
+                    else ""
+                )
+            formatted.append(
+                f"{_ref_text(db_path, o['kind'], o['ref'], names, tag_cache)} "
+                f"{count_text}{chance_text}"
             )
-            for o in outputs
-        )
-        parts.append("输出：%s" % text)
+        parts.append(f"输出：{'、'.join(formatted)}")
     else:
         parts.append("输出：暂未解析（以游戏内 JEI 为准）")
     line = "- " + " → ".join(parts)

@@ -145,6 +145,58 @@ def _make_server(root):
                 ],
                 "results": [{"item": "testmod:gear", "chance": 8.0}],
             },
+            "data/testmod/recipes/thermal_fractional.json": {
+                "type": "thermal:sawmill",
+                "ingredient": {"item": "minecraft:iron_ingot"},
+                "result": {"item": "testmod:thermal_fractional", "chance": 4.5},
+            },
+            "data/testmod/recipes/thermal_count.json": {
+                "type": "thermal:pulverizer",
+                "ingredient": {"item": "minecraft:iron_ingot"},
+                "result": {"item": "testmod:thermal_count", "count": 2, "chance": 4.5},
+            },
+            "data/testmod/recipes/thermal_integer.json": {
+                "type": "thermal:smelter",
+                "ingredient": {"item": "minecraft:iron_ingot"},
+                "result": {"item": "testmod:thermal_integer", "chance": 6.0},
+            },
+            "data/testmod/recipes/thermal_regular.json": {
+                "type": "thermal:centrifuge",
+                "ingredient": {"item": "minecraft:iron_ingot"},
+                "result": {"item": "testmod:thermal_regular", "chance": 0.5},
+            },
+            "data/testmod/recipes/chance_clamp.json": {
+                "type": "testmod:smelt",
+                "ingredient": {"item": "minecraft:iron_ingot"},
+                "result": {"item": "testmod:gear", "chance": 8.0},
+            },
+            "data/testmod/recipes/insolator_default.json": {
+                "type": "thermal:insolator",
+                "ingredient": {"item": "minecraft:iron_ingot"},
+                "result": {"item": "testmod:insolator_default"},
+            },
+            "data/testmod/recipes/insolator_mod.json": {
+                "type": "thermal:insolator",
+                "ingredient": {"item": "minecraft:iron_ingot"},
+                "result": {"item": "testmod:insolator_mod"},
+                "water_mod": 0.5,
+            },
+            "data/testmod/recipes/insolator_explicit.json": {
+                "type": "thermal:insolator",
+                "ingredient": {"item": "minecraft:iron_ingot"},
+                "result": {"item": "testmod:insolator_explicit"},
+                "water": 101,
+                "water_mod": 0.5,
+            },
+            "data/testmod/recipes/insolator_existing_fluid.json": {
+                "type": "thermal:insolator",
+                "ingredients": [
+                    {"item": "minecraft:iron_ingot"},
+                    {"fluid": "testmod:water", "amount": 125},
+                ],
+                "result": {"item": "testmod:insolator_existing_fluid"},
+                "water_mod": 2.0,
+            },
             "data/testmod/recipes/bad.json": {
                 "type": "testmod:weird",
                 "ingredients": [{"item": "minecraft:iron_ingot"}],
@@ -753,9 +805,18 @@ def _make_items_db(db_path):
         _row("minecraft:iron_ingot", "铁锭", "Iron Ingot"),
         _row("minecraft:iron_block", "铁块", "Block of Iron"),
         _row("minecraft:iron_ore", "铁矿石", "Iron Ore"),
+        _row("minecraft:water", "水", "Water", kind="fluid"),
         _row("testmod:test_ingot", "测试锭", "Test Ingot"),
         _row("testmod:ingot", "测试锭", "Test Ingot 2"),
         _row("testmod:gear", "测试齿轮", "Test Gear"),
+        _row("testmod:thermal_fractional", "保底分数产物", "Thermal Fractional"),
+        _row("testmod:thermal_count", "保底多份产物", "Thermal Count"),
+        _row("testmod:thermal_integer", "保底整数产物", "Thermal Integer"),
+        _row("testmod:thermal_regular", "普通概率产物", "Thermal Regular"),
+        _row("testmod:insolator_default", "默认水产物", "Insolator Default"),
+        _row("testmod:insolator_mod", "修正水产物", "Insolator Mod"),
+        _row("testmod:insolator_explicit", "显式水产物", "Insolator Explicit"),
+        _row("testmod:insolator_existing_fluid", "已有流体产物", "Insolator Existing"),
         _row("testmod:thing", "测试物", "Test Thing"),
         _row("othermod:other", "其他物", "Other"),
         _row("pack:thing", "数据包物", "Pack Thing"),
@@ -899,6 +960,44 @@ class RecipeScanTest(unittest.TestCase):
         self.assertIn(("minecraft:gold_ingot", 3), refs)
         self.assertNotIn("testmod:thing", {i["ref"] for i in rec["inputs"]})
         self.assertAlmostEqual(rec["outputs"][0]["chance"], 1.0)
+
+    def test_thermal_chance_preserves_raw_count_and_chance(self):
+        expected = {
+            "testmod:thermal_fractional": (1, 1, 4.5),
+            "testmod:thermal_count": (2, 2, 4.5),
+            "testmod:thermal_integer": (1, 1, 6.0),
+            "testmod:thermal_regular": (1, 1, 0.5),
+            "testmod:chance_clamp": (1, 1, 1.0),
+        }
+        for recipe_id, values in expected.items():
+            with self.subTest(recipe_id=recipe_id):
+                out = self.scan.recipes[recipe_id]["outputs"][0]
+                self.assertEqual(
+                    (out["count_min"], out["count_max"], out["chance"]), values
+                )
+
+    def test_insolator_implicit_water(self):
+        expected = {
+            "testmod:insolator_default": 500,
+            "testmod:insolator_mod": 250,
+            "testmod:insolator_explicit": 50,
+        }
+        for recipe_id, count in expected.items():
+            with self.subTest(recipe_id=recipe_id):
+                water = [
+                    i
+                    for i in self.scan.recipes[recipe_id]["inputs"]
+                    if i["ref"] == "minecraft:water"
+                ]
+                self.assertEqual(
+                    [(i["kind"], i["count"]) for i in water], [("fluid", count)]
+                )
+        existing = self.scan.recipes["testmod:insolator_existing_fluid"]["inputs"]
+        self.assertIn(
+            ("fluid", "testmod:water", 125),
+            {(i["kind"], i["ref"], i["count"]) for i in existing},
+        )
+        self.assertNotIn("minecraft:water", {i["ref"] for i in existing})
 
     def test_malformed_recipe_isolated(self):
         self.assertGreaterEqual(self.scan.stats["parse_fail"], 1)
@@ -1329,6 +1428,40 @@ class RecipeQueryTest(unittest.TestCase):
         text = recipe_query.search(self.db, "testmod:diesel", "howto")
         self.assertIn("27 mB", text)
         self.assertIn("（5%）", text)
+
+    def test_thermal_guaranteed_and_bonus_query_text(self):
+        expected = {
+            "testmod:thermal_fractional": "保底分数产物 ×4，50% 概率追加 ×1",
+            "testmod:thermal_count": "保底多份产物 ×8，50% 概率追加 ×2",
+            "testmod:thermal_integer": "保底整数产物 ×6",
+            "testmod:thermal_regular": "普通概率产物 ×1（50%）",
+        }
+        for item_id, text in expected.items():
+            with self.subTest(item_id=item_id):
+                result = recipe_query.search(self.db, item_id, "howto")
+                self.assertIn(text, result)
+                self.assertNotIn("450%", result)
+                if item_id == "testmod:thermal_integer":
+                    self.assertNotIn("0% 概率追加", result)
+
+    def test_insolator_water_query_and_uses(self):
+        expected = {
+            "testmod:insolator_default": "水（流体） 500 mB",
+            "testmod:insolator_mod": "水（流体） 250 mB",
+            "testmod:insolator_explicit": "水（流体） 50 mB",
+        }
+        for item_id, text in expected.items():
+            with self.subTest(item_id=item_id):
+                self.assertIn(text, recipe_query.search(self.db, item_id, "howto"))
+        existing = recipe_query.search(
+            self.db, "testmod:insolator_existing_fluid", "howto"
+        )
+        self.assertIn("测试水（流体） 125 mB", existing)
+        self.assertNotIn("水（流体） 1000 mB", existing)
+        uses = recipe_query.search(self.db, "minecraft:water", "uses", limit=20)
+        for name in ("默认水产物", "显式水产物"):
+            self.assertIn(name, uses)
+        self.assertNotIn("已有流体产物", uses)
 
     def test_mekanism_reaction_query(self):
         text = recipe_query.search(self.db, "testmod:gear", "howto", limit=20)

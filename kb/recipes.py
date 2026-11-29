@@ -625,7 +625,19 @@ def _extract_inputs(leaf):
                     continue
                 for _ in range(loops):
                     raw.append(("input", entry))
-    return _merge_inputs(raw)
+    inputs = _merge_inputs(raw)
+    if kind == "thermal:insolator" and not any(
+        i["kind"] in ("fluid", "fluid_tag") for i in inputs
+    ):
+        # Thermal 默认半桶水；water_mod 复合赋值与 Java 一样按 int 截断。
+        water = leaf.get("water", 500)
+        water = int(water * leaf.get("water_mod", 1.0))
+        inputs.extend(
+            _merge_inputs(
+                [("__fluid__", {"fluid": "minecraft:water", "amount": water})]
+            )
+        )
+    return inputs
 
 
 def _out_of(value, fluid=False):
@@ -971,7 +983,7 @@ def _process_recipe(ns, rel, obj, source, installed, result):
                 for out in outputs:
                     out["chance"] = out["chance"] / total
         for out in outputs:
-            if out["chance"] > 1:
+            if out["chance"] > 1 and not kind.startswith("thermal:"):
                 out["chance"] = 1.0
         if not inputs and not outputs:
             result.stats["data_table"] += 1
