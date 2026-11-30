@@ -1,5 +1,6 @@
 """配方查询与对外文案：物品解析、howto/uses 查询、分组摘要。"""
 
+import json
 import sqlite3
 from contextlib import closing
 
@@ -38,9 +39,20 @@ _MACHINE_LABELS = {
     "meadow:woodcutting": "锯木机",
     "kaleidoscope_tavern:pressing_tub": "压榨桶",
     "youkaisfeasts:immediate_soup": "汤锅",
+    "ad_astra:oxygen_conversion": "氧气装载机",
+    "ad_astra:fuel_conversion": "燃油精炼机",
+    "ad_astra:cryo_fuel_conversion": "低温冷冻机",
+    "ad_astra:refining": "燃油精炼机",
+    "ad_astra:cryo_freezing": "低温冷冻机",
+    "ae2:entropy": "熵变器相变",
 }
 
 _DIRECTION_LABEL = {"howto": "怎么做", "uses": "用途"}
+_AD_ASTRA_CONVERSION_TYPES = {
+    "ad_astra:fuel_conversion",
+    "ad_astra:oxygen_conversion",
+    "ad_astra:cryo_fuel_conversion",
+}
 
 
 def _connect(db_path):
@@ -117,9 +129,9 @@ def search(db_path, keyword, direction="howto", limit=8):
 
 def _howto(db_path, item_id):
     sql = """
-    SELECT DISTINCT r.id, r.recipe_id, r.recipe_type, r.time_ticks, r.xp, r.conditional, r.parsed
+    SELECT DISTINCT r.id, r.recipe_id, r.recipe_type, r.time_ticks, r.xp, r.conditional, r.parsed, r.raw_json
     FROM recipe r JOIN recipe_output o ON o.recipe_pk = r.id
-    WHERE (o.kind IN ('item', 'fluid', 'gas', 'slurry') AND o.ref = ?)
+    WHERE (o.kind IN ('item', 'block', 'fluid', 'gas', 'slurry') AND o.ref = ?)
        OR (o.kind = 'tag' AND o.ref IN (SELECT tag FROM item_tag WHERE item_id = ?))
        OR (o.kind = 'fluid_tag' AND o.ref IN (SELECT tag FROM fluid_tag WHERE fluid_id = ?))
        OR (o.kind = 'gas_tag' AND o.ref IN (SELECT tag FROM gas_tag WHERE gas_id = ?))
@@ -131,9 +143,9 @@ def _howto(db_path, item_id):
 
 def _uses(db_path, item_id):
     sql = """
-    SELECT DISTINCT r.id, r.recipe_id, r.recipe_type, r.time_ticks, r.xp, r.conditional, r.parsed
+    SELECT DISTINCT r.id, r.recipe_id, r.recipe_type, r.time_ticks, r.xp, r.conditional, r.parsed, r.raw_json
     FROM recipe r JOIN recipe_input i ON i.recipe_pk = r.id
-    WHERE (i.kind IN ('item', 'fluid', 'gas', 'slurry') AND i.ref = ?)
+    WHERE (i.kind IN ('item', 'block', 'fluid', 'gas', 'slurry') AND i.ref = ?)
        OR (i.kind = 'tag' AND i.ref IN (SELECT tag FROM item_tag WHERE item_id = ?))
        OR (i.kind = 'fluid_tag' AND i.ref IN (SELECT tag FROM fluid_tag WHERE fluid_id = ?))
        OR (i.kind = 'gas_tag' AND i.ref IN (SELECT tag FROM gas_tag WHERE gas_id = ?))
@@ -152,6 +164,7 @@ def _row(row):
         "xp": row[4],
         "conditional": row[5],
         "parsed": row[6],
+        "raw_json": row[7],
     }
 
 
@@ -256,6 +269,8 @@ def _ref_text(db_path, kind, ref, names, tag_cache):
         return f"#{ref}（流体标签）"
     if kind == "gas_tag":
         return f"#{ref}（气体标签）"
+    if kind == "block":
+        return f"{names.get(ref, ref)}（方块）"
     if kind == "fluid":
         return f"{names.get(ref, ref)}（流体）"
     if kind == "gas":
@@ -266,6 +281,8 @@ def _ref_text(db_path, kind, ref, names, tag_cache):
 
 
 def _count_text(count_min, count_max, kind="item"):
+    if kind == "block" and count_min <= 0:
+        return "数量未知"
     if kind in ("fluid", "fluid_tag", "gas", "gas_tag", "slurry"):
         if count_min <= 0:
             return "数量未知"
@@ -329,6 +346,42 @@ def _format_recipe(db_path, row, detail, names, tag_cache):
         line += "（%g 经验）" % row["xp"]
     if row.get("conditional") == "unknown":
         line += "（条件配方，以游戏内为准）"
+    if row["recipe_type"] in _AD_ASTRA_CONVERSION_TYPES:
+        try:
+            raw = json.loads(row.get("raw_json") or "{}")
+        except (TypeError, json.JSONDecodeError):
+            raw = {}
+        ratio = raw.get("conversion_ratio", 1.0)
+        if isinstance(ratio, (int, float)):
+            if row["recipe_type"] == "ad_astra:cryo_fuel_conversion":
+                line += (
+                    f"（比例转化 ratio={ratio:g}；每个物品产出 "
+                    f"{int(1000 * ratio)} mB，向下取整）"
+                )
+            else:
+                batch_output = int(20 * ratio)
+                line += (
+                    f"（比例转化 ratio={ratio:g}；每 20 mB 输入产出 "
+                    f"{batch_output} mB，向下取整；参考 1000 mB → "
+                    f"{50 * batch_output} mB）"
+                )
+    if row["recipe_type"] == "ae2:entropy":
+        try:
+            raw = json.loads(row.get("raw_json") or "{}")
+        except (TypeError, json.JSONDecodeError):
+            raw = {}
+        mode = {"cool": "冷却", "heat": "加热"}.get(raw.get("mode"))
+        line += f"（{mode}相变）" if mode else "（相变，模式未知）"
+        has_properties = any(
+            isinstance(raw.get(side), dict)
+            and any(
+                isinstance(value, dict) and "properties" in value
+                for value in raw[side].values()
+            )
+            for side in ("input", "output")
+        )
+        if has_properties:
+            line += "（含状态约束，以 JEI 为准）"
     if row.get("recipe_type") in (
         "pneumaticcraft:thermo_plant",
         "pneumaticcraft:fluid_mixer",
@@ -349,10 +402,10 @@ def format_recipes(
     refs = set()
     for detail in details.values():
         for inp in detail["inputs"]:
-            if inp["kind"] in ("item", "fluid"):
+            if inp["kind"] in ("item", "block", "fluid"):
                 refs.add(inp["ref"])
         for out in detail["outputs"]:
-            if out["kind"] in ("item", "fluid"):
+            if out["kind"] in ("item", "block", "fluid"):
                 refs.add(out["ref"])
     names = _names(db_path, refs)
     tag_cache = {}

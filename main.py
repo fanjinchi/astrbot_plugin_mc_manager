@@ -777,14 +777,15 @@ class MCManagerPlugin(Star):
                                direction: str = "howto", limit: int = 8) -> str:
         """查询MC配方（无需权限）
 
-        在配方知识库里查某个物品或流体的配方：direction=howto 查「怎么做」（按产物查），
+        在配方知识库里查某个物品、方块或流体的配方：direction=howto 查「怎么做」（按产物查），
         direction=uses 查「用途」（按材料反查）。返回按机器分组的摘要，含输入、输出、
-        数量、概率和时间；流体数量显示 mB。物品和流体可写中文名、英文名或完整ID，
-        Mekanism 气体/泥浆使用完整ID；不确定物品或流体ID时先用 search_mc_items 查。
+        数量、概率和时间；流体数量显示 mB。物品、方块和流体可写中文名、英文名或完整ID，
+        Mekanism 气体/泥浆使用完整ID；不确定资源ID时先用 search_mc_items 查。
+        Ad Astra 比例转化显示换算比例与参考量，AE2 相变显示模式和数量未指定语义。
         配方来自服务器 mods/ 的静态扫描，KubeJS 动态增删以游戏内 JEI 为准。
 
         Args:
-            item(string): 物品/流体中文名、英文名或完整ID，如「铁锭」「水」「minecraft:water」
+            item(string): 物品/方块/流体中文名、英文名或完整ID，如「铁锭」「水」「minecraft:water」
             direction(string): howto=怎么做（按产物查），uses=用途（按材料反查），默认 howto
             limit(number): 最多返回条数，默认8
         """

@@ -56,7 +56,9 @@ _DATA_TABLE_TYPES = {
     "cyclic:generator_fluid",
     "createoreexcavation:drilling",
     "createoreexcavation:extracting",
-    # 比例转化需要独立数量契约，暂不支持时也不能把字符串流体当物品。
+}
+
+_AD_ASTRA_CONVERSION_TYPES = {
     "ad_astra:fuel_conversion",
     "ad_astra:oxygen_conversion",
     "ad_astra:cryo_fuel_conversion",
@@ -433,12 +435,13 @@ def _count_of(value, kind=None):
             if isinstance(amount, (int, float)):
                 return int(amount)
         if kind in ("fluid", "fluid_tag", "gas", "gas_tag", "slurry"):
-            # amount 可能在顶层，也可能在嵌套的 fluid 字典里；没有 amount 记 0（数量未知）
+            # 数量可能在顶层或嵌套 fluid 中；缺少数量记 0（数量未知）。
             for src in (value, value.get("fluid")):
                 if isinstance(src, dict):
-                    v = src.get("amount")
-                    if isinstance(v, (int, float)):
-                        return int(v)
+                    for key in ("amount", "millibuckets"):
+                        v = src.get(key)
+                        if isinstance(v, (int, float)):
+                            return int(v)
             return 0
     return 1
 
@@ -507,6 +510,31 @@ def _merge_inputs(raw):
 def _extract_inputs(leaf):
     kind = leaf.get("type", "")
     raw = []
+    if kind in ("ad_astra:fuel_conversion", "ad_astra:oxygen_conversion"):
+        value = _fluid_stack(leaf.get("input"))
+        return _merge_inputs([("__fluid__", value)]) if value else []
+    if kind == "ad_astra:cryo_fuel_conversion":
+        return _merge_inputs([("input", leaf.get("input"))])
+    if kind == "ad_astra:refining":
+        value = _fluid_stack(leaf.get("input"))
+        return _merge_inputs([("__fluid__", value)]) if value else []
+    if kind == "ae2:entropy":
+        source = leaf.get("input")
+        if not isinstance(source, dict):
+            return []
+        result = []
+        for resource_kind in ("block", "fluid"):
+            value = source.get(resource_kind)
+            if isinstance(value, dict) and isinstance(value.get("id"), str):
+                result.append(
+                    {
+                        "role": "input",
+                        "kind": resource_kind,
+                        "ref": value["id"],
+                        "count": 0,
+                    }
+                )
+        return result
     pattern = leaf.get("pattern")
     key = leaf.get("key")
     if kind == "twilightforest:uncrafting":
@@ -687,6 +715,53 @@ def _out_of(value, fluid=False):
 
 
 def _extract_outputs(leaf, kind, inputs):
+    if kind == "ae2:entropy":
+        output = leaf.get("output")
+        if not isinstance(output, dict):
+            return []
+        result = []
+        for resource_kind in ("block", "fluid"):
+            value = output.get(resource_kind)
+            if isinstance(value, dict) and isinstance(value.get("id"), str):
+                result.append(
+                    {
+                        "kind": resource_kind,
+                        "ref": value["id"],
+                        "count_min": 0,
+                        "count_max": 0,
+                        "chance": 1.0,
+                    }
+                )
+                break
+        result.extend(
+            {
+                "kind": out_kind,
+                "ref": ref,
+                "count_min": count_min,
+                "count_max": count_max,
+                "chance": chance,
+            }
+            for out_kind, ref, count_min, count_max, chance in _out_of(
+                output.get("drops")
+            )
+        )
+        return result
+    if kind in _AD_ASTRA_CONVERSION_TYPES:
+        value = _fluid_stack(leaf.get("output"))
+        if value is None:
+            return []
+        return [
+            {
+                "kind": out_kind,
+                "ref": ref,
+                "count_min": count_min,
+                "count_max": count_max,
+                "chance": chance,
+            }
+            for out_kind, ref, count_min, count_max, chance in _out_of(
+                value, fluid=True
+            )
+        ]
     if kind == "aether:repairing":
         for inp in inputs:
             if inp["kind"] == "item":
@@ -1002,7 +1077,13 @@ def _process_recipe(ns, rel, obj, source, installed, result):
             "energy": _energy_of(leaf),
             "conditional": conditional,
             "parsed": 1 if outputs else 0,
-            "raw_json": None if outputs else json.dumps(leaf, ensure_ascii=False),
+            "raw_json": (
+                json.dumps(leaf, ensure_ascii=False)
+                if kind in _AD_ASTRA_CONVERSION_TYPES
+                or kind == "ae2:entropy"
+                or not outputs
+                else None
+            ),
             "inputs": inputs,
             "outputs": outputs,
         }

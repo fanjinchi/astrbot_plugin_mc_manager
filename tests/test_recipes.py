@@ -496,9 +496,118 @@ def _make_server(root):
             },
             "data/testmod/recipes/ad_astra_ratio.json": {
                 "type": "ad_astra:oxygen_conversion",
-                "input": "#testmod:oxygen",
+                "input": "minecraft:water",
                 "output": "testmod:oxygen",
                 "conversion_ratio": 0.05,
+            },
+            "data/testmod/recipes/ad_astra_fuel_ratio.json": {
+                "type": "ad_astra:fuel_conversion",
+                "input": "#testmod:fluids",
+                "output": "testmod:fuel",
+            },
+            "data/testmod/recipes/ad_astra_cryo_ratio.json": {
+                "type": "ad_astra:cryo_fuel_conversion",
+                "input": {"item": "testmod:ice_shard"},
+                "output": "testmod:cryo_fuel",
+                "conversion_ratio": 0.025,
+            },
+            "data/testmod/recipes/ad_astra_cryo_tag.json": {
+                "type": "ad_astra:cryo_fuel_conversion",
+                "input": {"tag": "testmod:ice"},
+                "output": "testmod:cryo_fuel",
+                "conversion_ratio": 0.001,
+            },
+            "data/testmod/recipes/ad_astra_refining.json": {
+                "type": "ad_astra:refining",
+                "input": {
+                    "ingredient": {"tag": "testmod:fluids"},
+                    "millibuckets": 5,
+                },
+                "result": {"fluid": "testmod:refined_fuel", "millibuckets": 5},
+            },
+            "data/testmod/recipes/ad_astra_cryo_freezing.json": {
+                "type": "ad_astra:cryo_freezing",
+                "ingredient": {"item": "testmod:ice_shard"},
+                "result": {"fluid": "testmod:frozen_fuel", "millibuckets": 1},
+            },
+            "data/testmod/recipes/ae2_entropy_snowball.json": {
+                "type": "ae2:entropy",
+                "input": {"fluid": {"id": "minecraft:flowing_water"}},
+                "mode": "cool",
+                "output": {"drops": [{"item": "minecraft:snowball"}]},
+            },
+            "data/testmod/recipes/ae2_entropy_grass.json": {
+                "type": "ae2:entropy",
+                "input": {"block": {"id": "minecraft:grass_block"}},
+                "mode": "cool",
+                "output": {"block": {"id": "minecraft:dirt"}},
+            },
+            "data/testmod/recipes/ae2_entropy_bricks.json": {
+                "type": "ae2:entropy",
+                "input": {"block": {"id": "minecraft:stone_bricks"}},
+                "mode": "cool",
+                "output": {"block": {"id": "minecraft:cracked_stone_bricks"}},
+            },
+            "data/testmod/recipes/ae2_entropy_stone.json": {
+                "type": "ae2:entropy",
+                "input": {"block": {"id": "minecraft:stone"}},
+                "mode": "cool",
+                "output": {"block": {"id": "minecraft:cobblestone"}},
+            },
+            "data/testmod/recipes/ae2_entropy_cobble.json": {
+                "type": "ae2:entropy",
+                "input": {"block": {"id": "minecraft:cobblestone"}},
+                "mode": "cool",
+                "output": {"block": {"id": "minecraft:stone"}},
+            },
+            "data/testmod/recipes/ae2_entropy_lava.json": {
+                "type": "ae2:entropy",
+                "input": {"fluid": {"id": "minecraft:lava"}},
+                "mode": "cool",
+                "output": {"block": {"id": "minecraft:obsidian"}},
+            },
+            "data/testmod/recipes/ae2_entropy_ice.json": {
+                "type": "ae2:entropy",
+                "input": {"fluid": {"id": "minecraft:water"}},
+                "mode": "cool",
+                "output": {"block": {"id": "minecraft:ice"}},
+            },
+            "data/testmod/recipes/ae2_entropy_air.json": {
+                "type": "ae2:entropy",
+                "input": {"fluid": {"id": "minecraft:water"}},
+                "mode": "heat",
+                "output": {"block": {"id": "minecraft:air"}},
+            },
+            "data/testmod/recipes/ae2_entropy_ice_water.json": {
+                "type": "ae2:entropy",
+                "input": {"block": {"id": "minecraft:ice"}},
+                "mode": "heat",
+                "output": {"fluid": {"id": "minecraft:flowing_water"}},
+            },
+            "data/testmod/recipes/ae2_entropy_snow_water.json": {
+                "type": "ae2:entropy",
+                "input": {"block": {"id": "minecraft:snow"}},
+                "mode": "heat",
+                "output": {"fluid": {"id": "minecraft:flowing_water"}},
+            },
+            "data/testmod/recipes/ae2_entropy_states.json": {
+                "type": "ae2:entropy",
+                "input": {
+                    "block": {
+                        "id": "testmod:entropy_input",
+                        "properties": {"snowy": "true"},
+                    },
+                    "fluid": {"id": "testmod:water"},
+                },
+                "mode": "heat",
+                "output": {
+                    "block": {
+                        "id": "testmod:entropy_block",
+                        "properties": {"snowy": "false"},
+                    },
+                    "fluid": {"id": "testmod:steam"},
+                    "drops": [{"id": "testmod:entropy_drop", "count": 2}],
+                },
             },
             "data/testmod/recipes/material_table.json": {
                 "type": "tconstruct:material",
@@ -616,6 +725,9 @@ def _make_server(root):
             "data/testmod/tags/items/ingots.json": {
                 "values": ["minecraft:iron_ingot", "testmod:test_ingot"],
             },
+            "data/testmod/tags/items/ice.json": {
+                "values": ["testmod:ice_shard"],
+            },
             "data/testmod/tags/items/replace_tag.json": {
                 "values": ["testmod:test_ingot"],
             },
@@ -648,6 +760,7 @@ def _make_server(root):
         "meadow",
         "tconstruct",
         "ad_astra",
+        "ae2",
         "ars_nouveau",
         "twilightforest",
         "botania",
@@ -828,6 +941,23 @@ def _make_items_db(db_path):
         _row("testmod:molten_brass", "测试熔融黄铜", "Test Molten Brass", kind="fluid"),
         _row("testmod:diesel", "测试柴油", "Test Diesel", kind="fluid"),
         _row("testmod:tea", "测试茶", "Test Tea", kind="fluid"),
+        _row("testmod:oxygen", "测试氧气", "Test Oxygen", kind="fluid"),
+        _row("testmod:fuel", "测试燃料", "Test Fuel", kind="fluid"),
+        _row("testmod:cryo_fuel", "测试冷冻燃料", "Test Cryo Fuel", kind="fluid"),
+        _row("testmod:ice_shard", "测试冰晶", "Test Ice Shard"),
+        _row("testmod:refined_fuel", "测试精炼燃料", "Test Refined Fuel", kind="fluid"),
+        _row("testmod:frozen_fuel", "测试冰冻燃料", "Test Frozen Fuel", kind="fluid"),
+        _row("minecraft:flowing_water", "流动水", "Flowing Water", kind="fluid"),
+        _row("minecraft:snowball", "雪球", "Snowball"),
+        _row("minecraft:grass_block", "草方块", "Grass Block", kind="block"),
+        _row("minecraft:dirt", "泥土", "Dirt", kind="block"),
+        _row("minecraft:ice", "冰", "Ice", kind="block"),
+        _row("minecraft:air", "空气", "Air", kind="block"),
+        _row("minecraft:lava", "熔岩", "Lava", kind="fluid"),
+        _row("minecraft:obsidian", "黑曜石", "Obsidian", kind="block"),
+        _row("testmod:entropy_input", "相变输入方块", "Entropy Input", kind="block"),
+        _row("testmod:entropy_block", "相变输出方块", "Entropy Block", kind="block"),
+        _row("testmod:entropy_drop", "相变掉落物", "Entropy Drop"),
     ]
     store.write(
         db_path,
@@ -1258,11 +1388,166 @@ class RecipeScanTest(unittest.TestCase):
             {(o["kind"], o["ref"], o["count_min"]) for o in extractor["outputs"]},
         )
 
-    def test_non_recipe_tables_and_ratio_are_skipped(self):
+    def test_non_recipe_tables_are_skipped(self):
         self.assertNotIn("testmod:material_table", self.scan.recipes)
         self.assertNotIn("testmod:coe_extracting", self.scan.recipes)
         self.assertNotIn("testmod:thermal_fuel", self.scan.recipes)
-        self.assertNotIn("testmod:ad_astra_ratio", self.scan.recipes)
+
+    def test_ad_astra_ratio_conversion(self):
+        rec = self.scan.recipes["testmod:ad_astra_ratio"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]],
+            [("fluid", "minecraft:water", 0)],
+        )
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in rec["outputs"]],
+            [("fluid", "testmod:oxygen", 0)],
+        )
+        self.assertIn('"conversion_ratio": 0.05', rec["raw_json"])
+        text = recipe_query.search(self.db, "testmod:oxygen", "howto")
+        for expected in (
+            "比例转化",
+            "ratio=0.05",
+            "每 20 mB",
+            "向下取整",
+            "参考 1000 mB → 50 mB",
+        ):
+            self.assertIn(expected, text)
+
+    def test_ad_astra_conversion_variants(self):
+        fuel = self.scan.recipes["testmod:ad_astra_fuel_ratio"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in fuel["inputs"]],
+            [("fluid_tag", "testmod:fluids", 0)],
+        )
+        self.assertEqual(len(fuel["outputs"]), 1)
+        fuel_text = recipe_query.search(self.db, "testmod:fuel", "howto")
+        self.assertIn("ratio=1", fuel_text)
+        self.assertIn("参考 1000 mB → 1000 mB", fuel_text)
+        uses = recipe_query.search(self.db, "testmod:water", "uses", limit=20)
+        self.assertIn("ad_astra:fuel_conversion", uses)
+
+        cryo = self.scan.recipes["testmod:ad_astra_cryo_ratio"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in cryo["inputs"]],
+            [("item", "testmod:ice_shard", 1)],
+        )
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in cryo["outputs"]],
+            [("fluid", "testmod:cryo_fuel", 0)],
+        )
+        cryo_text = recipe_query.search(self.db, "testmod:ice_shard", "uses")
+        self.assertIn("每个物品产出 25 mB", cryo_text)
+
+        tagged = self.scan.recipes["testmod:ad_astra_cryo_tag"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in tagged["inputs"]],
+            [("tag", "testmod:ice", 1)],
+        )
+
+    def test_ad_astra_millibuckets(self):
+        refining = self.scan.recipes["testmod:ad_astra_refining"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in refining["inputs"]],
+            [("fluid_tag", "testmod:fluids", 5)],
+        )
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in refining["outputs"]],
+            [("fluid", "testmod:refined_fuel", 5)],
+        )
+        text = recipe_query.search(self.db, "testmod:refined_fuel", "howto")
+        self.assertIn("5 mB", text)
+        self.assertNotIn("比例转化", text)
+        self.assertNotIn("ratio", text)
+
+        freezing = self.scan.recipes["testmod:ad_astra_cryo_freezing"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in freezing["inputs"]],
+            [("item", "testmod:ice_shard", 1)],
+        )
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in freezing["outputs"]],
+            [("fluid", "testmod:frozen_fuel", 1)],
+        )
+        text = recipe_query.search(self.db, "testmod:frozen_fuel", "howto")
+        self.assertIn("1 mB", text)
+        self.assertNotIn("比例转化", text)
+        self.assertNotIn("ratio", text)
+
+    def test_ae2_entropy_drops(self):
+        rec = self.scan.recipes["testmod:ae2_entropy_snowball"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in rec["inputs"]],
+            [("fluid", "minecraft:flowing_water", 0)],
+        )
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in rec["outputs"]],
+            [("item", "minecraft:snowball", 1)],
+        )
+        self.assertIn('"mode": "cool"', rec["raw_json"])
+        text = recipe_query.search(self.db, "minecraft:snowball", "howto")
+        self.assertIn("ae2:entropy", text)
+        self.assertIn("冷却", text)
+        self.assertIn("相变", text)
+        self.assertIn("数量未知", text)
+        for unwanted in (" 0 mB", "1000 mB", "×0"):
+            self.assertNotIn(unwanted, text)
+
+    def test_ae2_entropy_blocks_fluids_and_states(self):
+        entropy = [
+            rec
+            for rec in self.scan.recipes.values()
+            if rec["recipe_type"] == "ae2:entropy"
+        ]
+        self.assertEqual(len(entropy), 11)
+        self.assertTrue(all(rec["parsed"] == 1 for rec in entropy))
+
+        grass = self.scan.recipes["testmod:ae2_entropy_grass"]
+        self.assertEqual(
+            [(i["kind"], i["ref"], i["count"]) for i in grass["inputs"]],
+            [("block", "minecraft:grass_block", 0)],
+        )
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in grass["outputs"]],
+            [("block", "minecraft:dirt", 0)],
+        )
+        text = recipe_query.search(self.db, "minecraft:dirt", "howto")
+        self.assertIn("泥土（方块）", text)
+        self.assertNotIn("×0", text)
+
+        air = self.scan.recipes["testmod:ae2_entropy_air"]
+        self.assertEqual(air["outputs"][0]["ref"], "minecraft:air")
+        ice_water = self.scan.recipes["testmod:ae2_entropy_ice_water"]
+        self.assertEqual(len(ice_water["outputs"]), 1)
+        self.assertEqual(ice_water["outputs"][0]["kind"], "fluid")
+        text = recipe_query.search(self.db, "minecraft:flowing_water", "howto")
+        self.assertIn("加热相变", text)
+        self.assertNotIn(" 0 mB", text)
+        self.assertNotIn("1000 mB", text)
+
+        states = self.scan.recipes["testmod:ae2_entropy_states"]
+        self.assertEqual(
+            {(i["kind"], i["ref"], i["count"]) for i in states["inputs"]},
+            {
+                ("block", "testmod:entropy_input", 0),
+                ("fluid", "testmod:water", 0),
+            },
+        )
+        self.assertEqual(
+            [(o["kind"], o["ref"], o["count_min"]) for o in states["outputs"]],
+            [
+                ("block", "testmod:entropy_block", 0),
+                ("item", "testmod:entropy_drop", 2),
+            ],
+        )
+        text = recipe_query.search(self.db, "testmod:entropy_drop", "howto")
+        self.assertIn("相变输出方块（方块）", text)
+        self.assertIn("相变掉落物 ×2", text)
+        self.assertIn("含状态约束，以 JEI 为准", text)
+        self.assertNotIn("testmod:steam", text)
+        self.assertNotIn("×0", text)
+        block_uses = recipe_query.search(self.db, "testmod:entropy_input", "uses")
+        self.assertIn("相变输出方块", block_uses)
 
     def test_fluid_and_gas_tags_are_independent(self):
         self.assertIn(("testmod:fluids", "testmod:water"), self.scan.fluid_tags)

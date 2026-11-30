@@ -341,10 +341,10 @@ AstrBot 与 MC 不同机时，把 `runtime_dump/` 目录拷到插件数据目录
 `/mc_kb_rebuild` 会顺带扫描 `mods/*.jar`、`world/datapacks/` 与 `kubejs/data/` 里的配方 JSON，
 落进同一个 `items.db`，提供免权限只读工具 `get_recipes`：
 
-- `get_recipes(item, direction="howto")`：查「某物品或流体怎么做」（按产物查）。
-- `get_recipes(item, direction="uses")`：查「某物品或流体能用来做什么」（按材料反查）。
+- `get_recipes(item, direction="howto")`：查「某物品、方块或流体怎么做」（按产物查）。
+- `get_recipes(item, direction="uses")`：查「某物品、方块或流体能用来做什么」（按材料反查）。
 
-物品和流体可写中文名、英文名或完整 ID；Mekanism 气体/泥浆使用完整 ID。流体、气体和泥浆数量以 mB 显示，
+物品、方块和流体可写中文名、英文名或完整 ID；Mekanism 气体/泥浆使用完整 ID。流体、气体和泥浆数量以 mB 显示，
 缺少数量时显示「数量未知」。物品、流体、气体标签分别展开，不会把同名物品 tag 与流体 tag 串查。
 
 返回按机器分组的摘要（机器中文名、输入/输出、数量、概率、时间），每类最多 2 条、总数默认 8 条，
@@ -353,18 +353,21 @@ IE/PNC 编号流体输入、IF SNBT 流体栈、TConstruct `name` 流体栈、Cy
 Mekanism Reaction 包含气体与物品输出，Washing 包含泥浆，Rotary 拆成流体→气体和气体→流体两条逻辑配方，
 气体标签也可按实际成员反查。Thermal 机器会区分保底产出与追加概率，例如 `chance=4.5` 显示保底 4 个、
 50% 概率追加 1 个；Insolator 会列出运行时隐式加入的水，支持默认水量、`water` 与 `water_mod`。
-这里只展示 JSON 基础配方，不模拟催化剂或机器增益后的最终概率。
+Ad Astra 1.19.2 比例转化显示 ratio、每 20 mB 独立向下取整的批次语义和参考量，低温冷冻按每个物品
+`floor(1000 × ratio)` mB 解释；1.20.1 refining / cryo_freezing 使用固定 `millibuckets` 数量。
+AE2 entropy 区分方块、流体和掉落物，显示加热/冷却相变；未声明的方块/流体数量显示「数量未知」，
+不会编造 0 mB 或 1000 mB。这里只展示 JSON 基础配方，不模拟催化剂、机器增益或实际相变操作。
 
 边界：
 
-- **schema v3 需要重建**：旧版 `items.db` 升级后必须先运行 `/mc_kb_rebuild`，否则配方查询统一提示重建。
+- **schema v3 需要重建**：旧版 `items.db` 升级后必须先运行 `/mc_kb_rebuild`，否则配方查询统一提示重建；本次新增配方类型也需重建后才会出现，但不升级 schema。
 - 只做静态扫描。KubeJS 脚本的 `event.add` / `event.remove` 看不到，查询结果会提示「以游戏内 JEI 为准」。
 - `forge:conditional` 会拆开：`forge:false` 丢弃；能静态判定的条件判定，判不了的保留并标注。
-- 死配方、燃料/催化剂表、材料定义、世界生成表等不作为合成配方入库；Ad Astra 比例转化在完整比例语义支持前跳过。
+- 死配方、燃料/催化剂表、材料定义、世界生成表等不作为合成配方入库。
 - 解析不了的配方类型保留原始 JSON 并标「暂未解析」，与「没有配方」区分。
-- PneumaticCraft 的压力/温度只提示以 JEI 为准；Ad Astra 比例和 AE2 相变见 #13，
-  1.21 NeoForge 结构见 #14，其余 Mekanism 化学品与物品侧长尾见 #10。
-- 当前真实扫描：CTI0.46 25,541 条逻辑配方（已排除非配方数据表），Farming 28,343 条。
+- PneumaticCraft 的压力/温度只提示以 JEI 为准；AE2 自定义 `properties` 只提示状态约束，
+  不解释具体匹配规则。1.21 NeoForge 结构见 #14，其余 Mekanism 化学品与物品侧长尾见 #10。
+- 当前真实扫描：CTI0.46 25,552 条逻辑配方（含 7 条 Ad Astra 比例转化、10 条 AE2 相变），Farming 28,343 条。
 
 ### 限制与说明
 

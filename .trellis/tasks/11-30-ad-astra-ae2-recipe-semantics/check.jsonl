@@ -1,0 +1,8 @@
+{"file":".trellis/tasks/11-30-ad-astra-ae2-recipe-semantics/prd.md","reason":"逐项核对需求与验收标准"}
+{"file":".trellis/tasks/11-30-ad-astra-ae2-recipe-semantics/design.md","reason":"核对存储、抽取和展示是否符合已确认契约"}
+{"file":".trellis/tasks/11-30-ad-astra-ae2-recipe-semantics/research/official-recipe-semantics.md","reason":"核对模组语义是否有官方源码和 CTI 证据支撑"}
+{"file":"GLOSSARY.md","reason":"核对领域术语一致性"}
+{"file":".trellis/spec/backend/recipe-kb.md","reason":"核对现有配方查询兼容与文档同步"}
+{"file":".trellis/spec/backend/database-guidelines.md","reason":"核对派生缓存、schema 不变与全量重建约束"}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"核对测试、lint 和最小改动要求"}
+{"file":".trellis/spec/backend/error-handling.md","reason":"核对扫描与查询失败路径"}
