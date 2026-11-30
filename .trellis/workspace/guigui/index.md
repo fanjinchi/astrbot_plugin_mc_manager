@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 10
-- **Last Active**: 2026-11-29
+- **Total Sessions**: 11
+- **Last Active**: 2026-11-30
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~301 | Active |
+| `journal-1.md` | ~323 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 11 | 2026-11-30 | 支持 Ad Astra 比例转化与 AE2 相变 | `2ec7cba` | `master` |
 | 10 | 2026-11-29 | 实现 Thermal 保底产物与 Insolator 隐式水 | `1e0d76b` | `master` |
 | 9 | 2026-11-29 | 补全流体配方解析与查询 | `8cd846c` | `master` |
 | 8 | 2026-11-22 | 二期配方知识库落地（静态扫描 + get_recipes） | `4e7f833` | `master` |

@@ -299,3 +299,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 11: 支持 Ad Astra 比例转化与 AE2 相变
+<!-- trellis-session: v=2 fp=16b76b0a70cd895a -->
+
+**Date**: 2026-11-30
+**Task**: 支持 Ad Astra 比例转化与 AE2 相变
+**Branch**: `master`
+
+### Summary
+
+实现 Ad Astra 比例转化、20 mB 批次换算与 AE2 相变配方语义，补齐文档和测试；94 个配方测试及 249 个全量测试通过，并完成 CTI 真实库验证。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2ec7cba` | feat(recipe): 支持 Ad Astra 比例转化与 AE2 相变 |
+
+### Status
+
+[OK] **Completed**
